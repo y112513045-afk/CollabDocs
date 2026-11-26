@@ -1,0 +1,9 @@
+﻿node_modules
+dist
+backups
+data
+prisma/*.db
+prisma/*.db-*
+*.log
+.env
+.git

@@ -1,0 +1,3694 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CollabDocs Enterprise v5.0</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root {
+  --sidebar-bg: #001529;
+  --sidebar-width: 220px;
+  --header-height: 56px;
+  --primary: #1890ff;
+  --primary-hover: #40a9ff;
+  --success: #52c41a;
+  --warning: #faad14;
+  --danger: #ff4d4f;
+  --text: #262626;
+  --text-secondary: #595959;
+  --text-muted: #8c8c8c;
+  --border: #e8e8e8;
+  --content-bg: #f5f7fa;
+  --card-bg: #fff;
+  --table-header-bg: #fafafa;
+  --table-hover: #e6f7ff;
+  --radius: 6px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif; font-size:14px; color:var(--text); background:var(--content-bg); overflow:hidden; height:100vh; }
+
+/* ====== 深色侧栏 ====== */
+.sidebar { width:var(--sidebar-width); min-width:var(--sidebar-width); background:var(--sidebar-bg); color:#fff; display:flex; flex-direction:column; position:fixed; left:0; top:0; bottom:0; z-index:200; transition:width 0.3s; }
+.sidebar-logo { height:var(--header-height); display:flex; align-items:center; padding:0 20px; border-bottom:1px solid rgba(255,255,255,0.08); flex-shrink:0; }
+.sidebar-logo .icon { font-size:22px; margin-right:10px; }
+.sidebar-logo .text { font-size:17px; font-weight:700; color:#fff; letter-spacing:0.5px; }
+.sidebar-nav { flex:1; overflow-y:auto; padding:8px 0; }
+.nav-section-title { padding:12px 24px 6px; font-size:11px; color:rgba(255,255,255,0.35); text-transform:uppercase; letter-spacing:1px; font-weight:600; }
+.nav-item { display:flex; align-items:center; padding:10px 24px; color:rgba(255,255,255,0.65); cursor:pointer; transition:all 0.2s; border-left:3px solid transparent; margin:1px 0; font-size:14px; text-decoration:none; }
+.nav-item:hover { color:#fff; background:rgba(255,255,255,0.06); }
+.nav-item.active { color:#fff; background:rgba(24,144,255,0.2); border-left-color:var(--primary); }
+.nav-item .nav-icon { font-size:15px; width:20px; text-align:center; margin-right:8px; flex-shrink:0; }
+.nav-item.admin-only, .nav-item.editor-only { display:none; }
+.nav-item.admin-only.visible, .nav-item.editor-only.visible { display:flex; }
+.sidebar-footer { padding:14px 20px; border-top:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; gap:10px; }
+.sidebar-footer .user-avatar { width:34px; height:34px; border-radius:50%; background:var(--primary); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; flex-shrink:0; }
+.sidebar-footer .user-name { font-size:13px; color:#fff; }
+.sidebar-footer .user-role { font-size:10px; padding:2px 6px; border-radius:3px; margin-top:2px; display:inline-block; }
+.role-admin { background:#ff4d4f; color:#fff; }
+.role-editor { background:#faad14; color:#fff; }
+.role-viewer { background:#52c41a; color:#fff; }
+
+/* ====== 蓝色顶栏 ====== */
+.app-header { height:var(--header-height); background:linear-gradient(135deg, #1890ff 0%, #096dd9 100%); color:#fff; display:flex; align-items:center; justify-content:space-between; padding:0 20px; position:fixed; top:0; left:var(--sidebar-width); right:0; z-index:100; box-shadow:0 2px 8px rgba(0,0,0,0.15); }
+.header-left { display:flex; align-items:center; gap:12px; }
+.collapse-btn { background:none; border:none; color:#fff; font-size:18px; cursor:pointer; padding:4px 8px; border-radius:4px; }
+.collapse-btn:hover { background:rgba(255,255,255,0.1); }
+.breadcrumb { font-size:13px; opacity:0.85; }
+.breadcrumb .sep { margin:0 6px; opacity:0.5; }
+.header-center { display:flex; align-items:center; gap:10px; }
+.doc-title { font-size:15px; font-weight:500; }
+.doc-title-input { background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.3); border-radius:4px; color:#fff; font-size:15px; padding:4px 10px; outline:none; max-width:260px; }
+.doc-title-input:focus { background:rgba(255,255,255,0.2); border-color:#fff; }
+.role-tag { font-size:11px; padding:2px 8px; border-radius:10px; cursor:pointer; }
+.role-tag.admin { background:rgba(255,77,79,0.35); }
+.role-tag.editor { background:rgba(250,173,20,0.35); }
+.role-tag.viewer { background:rgba(82,196,26,0.35); }
+.online-dots { display:flex; align-items:center; gap:2px; margin-left:4px; }
+.online-dot { width:22px; height:22px; border-radius:50%; border:2px solid rgba(255,255,255,0.8); font-size:10px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; }
+.online-more { font-size:11px; color:rgba(255,255,255,0.9); margin-left:2px; }
+.header-right { display:flex; align-items:center; gap:12px; }
+.action-btn { background:none; border:none; color:#fff; font-size:17px; cursor:pointer; padding:6px 8px; border-radius:4px; }
+.action-btn:hover { background:rgba(255,255,255,0.15); }
+.user-menu { display:flex; align-items:center; gap:6px; cursor:pointer; padding:4px 8px; border-radius:4px; }
+.user-menu:hover { background:rgba(255,255,255,0.1); }
+.user-menu .avatar-sm { width:28px; height:28px; border-radius:50%; background:rgba(255,255,255,0.25); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; }
+.user-menu .username { font-size:13px; }
+
+/* ====== 主内容区 ====== */
+.main-area { margin-left:var(--sidebar-width); margin-top:var(--header-height); height:calc(100vh - var(--header-height)); overflow:hidden; }
+.content { padding:20px 24px; height:100%; overflow-y:auto; }
+
+/* ====== 文档列表页 ====== */
+.page-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+.page-title { font-size:20px; font-weight:600; }
+.page-actions { display:flex; gap:8px; }
+.btn { padding:8px 16px; border-radius:4px; font-size:13px; font-weight:500; cursor:pointer; border:1px solid var(--border); background:#fff; color:var(--text); transition:all 0.2s; display:inline-flex; align-items:center; gap:6px; }
+.btn:hover { border-color:var(--primary); color:var(--primary); }
+.btn-primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+.btn-primary:hover { background:var(--primary-hover); border-color:var(--primary-hover); }
+.btn-success { background:var(--success); color:#fff; border-color:var(--success); }
+.btn-danger { color:var(--danger); }
+.btn-danger:hover { border-color:var(--danger); color:var(--danger); }
+.filter-bar { display:flex; gap:10px; margin-bottom:14px; background:var(--card-bg); padding:14px 16px; border-radius:6px; box-shadow:0 1px 3px rgba(0,0,0,0.04); align-items:center; flex-wrap:wrap; }
+.filter-bar input, .filter-bar select { height:34px; padding:0 10px; border:1px solid var(--border); border-radius:4px; font-size:13px; outline:none; }
+.filter-bar input:focus, .filter-bar select:focus { border-color:var(--primary); }
+.search-input { width:220px; }
+.view-toggle { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+.view-toggle .tabs { display:flex; gap:0; }
+.view-toggle .tab { padding:6px 14px; border:1px solid var(--border); font-size:12px; cursor:pointer; background:#fff; }
+.view-toggle .tab:first-child { border-radius:4px 0 0 4px; }
+.view-toggle .tab:last-child { border-radius:0 4px 4px 4px; }
+.view-toggle .tab.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+.result-count { font-size:12px; color:var(--text-muted); }
+
+/* 卡片网格 */
+.card-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(270px, 1fr)); gap:14px; margin-bottom:20px; }
+.doc-card { background:var(--card-bg); border-radius:8px; padding:18px; cursor:pointer; transition:all 0.2s; border:1px solid transparent; position:relative; }
+.doc-card:hover { transform:translateY(-2px); box-shadow:0 4px 12px rgba(0,0,0,0.08); border-color:var(--primary); }
+.doc-card .card-icon { font-size:32px; margin-bottom:10px; }
+.doc-card .card-title { font-size:14px; font-weight:500; margin-bottom:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.doc-card .card-meta { font-size:11px; color:var(--text-muted); }
+.doc-card .card-actions { position:absolute; top:10px; right:12px; opacity:0; transition:opacity 0.2s; }
+.doc-card:hover .card-actions { opacity:1; }
+.card-actions button { background:none; border:none; font-size:16px; cursor:pointer; padding:2px 4px; }
+
+/* 列表视图 */
+.table-container { background:var(--card-bg); border-radius:6px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,0.04); margin-bottom:16px; }
+.data-table { width:100%; border-collapse:collapse; font-size:13px; }
+.data-table th { background:var(--table-header-bg); font-weight:600; padding:10px 12px; text-align:left; border-bottom:2px solid var(--border); white-space:nowrap; font-size:13px; }
+.data-table td { padding:10px 12px; border-bottom:1px solid var(--border); }
+.data-table tr:hover td { background:var(--table-hover); }
+.data-table .col-num { width:50px; text-align:center; color:var(--text-muted); }
+.data-table .col-actions { width:160px; white-space:nowrap; }
+.data-table .col-actions button { font-size:12px; padding:2px 8px; cursor:pointer; border:1px solid var(--border); border-radius:3px; background:#fff; margin-right:4px; }
+.data-table .col-actions button:hover { border-color:var(--primary); color:var(--primary); }
+.data-table .col-actions .btn-del { color:var(--danger); }
+.data-table .col-actions .btn-del:hover { border-color:var(--danger); }
+.data-table .empty-cell { text-align:center; padding:50px 20px; color:var(--text-muted); }
+.data-table .empty-cell .empty-icon { font-size:40px; margin-bottom:10px; }
+.dots-mini { display:flex; gap:2px; }
+.dots-mini span { width:16px; height:16px; border-radius:50%; border:2px solid #fff; }
+
+/* 分页 */
+.pagination { display:flex; justify-content:flex-end; gap:4px; align-items:center; margin-top:2px; }
+.pagination button { min-width:30px; height:30px; border:1px solid var(--border); background:#fff; border-radius:4px; cursor:pointer; font-size:12px; }
+.pagination button:hover:not(:disabled) { border-color:var(--primary); color:var(--primary); }
+.pagination button.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+.pagination button:disabled { opacity:0.4; cursor:default; }
+.pagination .page-info { font-size:12px; color:var(--text-muted); margin:0 8px; }
+
+/* ====== 编辑器视图（简洁风格：无Excel格式化） ====== */
+.editor-wrap { display:none; flex-direction:column; height:100%; }
+.editor-wrap.active { display:flex; }
+.editor-toolbar { display:flex; justify-content:space-between; align-items:center; padding:6px 16px; background:#fafafa; border-bottom:1px solid var(--border); flex-shrink:0; min-height:44px; }
+.editor-toolbar-left, .editor-toolbar-right { display:flex; align-items:center; gap:3px; }
+.tool-divider { width:1px; height:22px; background:var(--border); margin:0 6px; }
+.tool-btn { display:inline-flex; align-items:center; justify-content:center; min-width:30px; height:30px; padding:0 8px; border:1px solid #d9d9d9; background:#fff; border-radius:4px; cursor:pointer; font-size:13px; color:#555; transition:all 0.15s; }
+.tool-btn:hover:not(:disabled) { border-color:var(--primary); color:var(--primary); }
+.tool-btn:disabled { opacity:0.35; cursor:not-allowed; }
+.tool-btn.active { background:#e6f7ff; border-color:var(--primary); color:var(--primary); }
+.tool-btn.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+.tool-btn.warning { background:var(--warning); color:#fff; border-color:var(--warning); }
+.tool-select { height:30px; padding:0 6px; border:1px solid #d9d9d9; border-radius:4px; font-size:12px; outline:none; cursor:pointer; }
+
+.table-area { flex:1; overflow:auto; position:relative; }
+.formula-bar { display:flex; align-items:center; gap:8px; padding:6px 16px; background:#fff; border-bottom:1px solid var(--border); flex-shrink:0; }
+.formula-bar .fx-ref { min-width:56px; text-align:center; font-size:12px; color:var(--text-secondary); font-family:'Segoe UI',Consolas,'Courier New',monospace; border-right:1px solid var(--border); padding-right:10px; margin-right:2px; white-space:nowrap; }
+.formula-bar .fx-icon { font-size:15px; font-weight:600; font-style:italic; color:var(--primary); cursor:help; flex-shrink:0; }
+.formula-bar .fx-input { flex:1; height:28px; border:1px solid var(--border); border-radius:4px; padding:0 10px; font-size:13px; font-family:inherit; outline:none; color:var(--text); }
+.formula-bar .fx-input:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(24,144,255,0.1); }
+.edit-table th.col-header .col-letter { font-size:10px; color:var(--text-muted); font-weight:400; background:#f0f0f0; border-radius:3px; padding:1px 4px; line-height:1.4; flex-shrink:0; }
+.edit-table td.cell-formula { position:relative; }
+.edit-table td.cell-formula::after { content:'ƒx'; position:absolute; top:1px; right:4px; font-size:8px; line-height:1; color:#bfbfbf; pointer-events:none; }
+.table-scroll { min-height:100%; }
+.edit-table { width:max-content; border-collapse:collapse; font-size:13px; }
+.edit-table th { background:var(--table-header-bg); font-weight:600; padding:10px 24px 10px 8px; text-align:left; border-bottom:2px solid var(--border); white-space:nowrap; user-select:none; position:sticky; top:0; z-index:10; }
+.edit-table th.row-header { width:48px; min-width:48px; padding:10px 12px; text-align:center; color:var(--text-muted); left:0; z-index:11; }
+.edit-table th.col-header { min-width:60px; position:relative; }
+.edit-table th.col-header.selected { background:#e6f7ff; }
+.edit-table th.col-header .th-content { display:flex; align-items:center; gap:4px; }
+.edit-table th.col-header .col-name { flex:1; }
+/* 表头单元格+/-操作按钮 */
+.edit-table th.col-header .header-cell-actions { position:absolute; right:2px; top:50%; transform:translateY(-50%); display:none; gap:1px; flex-shrink:0; z-index:2; }
+    .edit-table th.col-header:hover .header-cell-actions { display:flex; }
+    .edit-table th.col-header:hover .col-name { visibility:hidden; }
+.hca-btn { width:18px; height:18px; border:1px solid #d9d9d9; background:#fff; border-radius:3px; font-size:11px; cursor:pointer; display:flex; align-items:center; justify-content:center; color:#666; line-height:1; padding:0; transition:all 0.15s; }
+.hca-btn:hover { border-color:var(--primary); color:var(--primary); }
+.hca-btn.hca-add:hover { color:var(--success); border-color:var(--success); }
+.hca-btn.hca-del:hover { color:var(--danger); border-color:var(--danger); }
+.hca-btn.hca-locked { background:#fff7e6; border-color:#faad14; color:#faad14; }
+.hca-btn.hca-locked:hover { border-color:var(--danger); color:var(--danger); }
+.edit-table th.col-header .sort-icons { display:flex; flex-direction:column; font-size:7px; color:#bfbfbf; line-height:1; }
+.edit-table th.col-header .sort-arrow { cursor:pointer; }
+.edit-table th.col-header .sort-arrow.active { color:var(--primary); }
+
+.edit-table td { padding:6px 24px 6px 8px; border-bottom:1px solid var(--border); border-right:1px solid var(--border); vertical-align:middle; transition:background 0.15s; cursor:cell; background:#fff; }
+.edit-table td.row-num { width:48px; min-width:48px; padding:6px 12px; text-align:center; background:#fafafa; color:var(--text-muted); font-size:12px; position:relative; }
+.edit-table td.row-num .row-actions { position:absolute; display:none; gap:2px; left:50%; top:50%; transform:translate(-50%,-50%); }
+.edit-table td.row-num:hover .row-actions { display:flex; }
+.edit-table td.row-num .row-btn { width:18px; height:18px; border:none; background:#fff; border-radius:3px; font-size:10px; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,0.12); color:#666; }
+.edit-table td.row-num .row-btn:hover { background:var(--primary); color:#fff; }
+.edit-table td.row-num .row-btn.del:hover { background:var(--danger); }
+.edit-table td.editing { padding:0; }
+.edit-table td.editing input { width:100%; height:100%; min-height:28px; border:2px solid var(--primary); border-radius:0; padding:4px 22px 4px 6px; font-size:13px; font-family:inherit; outline:none; background:#fff; box-shadow:0 2px 8px rgba(24,144,255,0.15); }
+.edit-table td.selected { background:#bae7ff; outline:2px solid var(--primary); outline-offset:-2px; }
+.edit-table td.modified { background:#fffbe6; }
+.edit-table tr:hover td { background:var(--table-hover); }
+.edit-table tr:hover td.selected { background:#bae7ff; }
+
+.edit-status-bar { display:flex; justify-content:space-between; align-items:center; padding:6px 16px; background:#fafafa; border-top:1px solid var(--border); font-size:12px; color:var(--text-muted); flex-shrink:0; }
+.edit-status-bar .status-item { display:flex; align-items:center; gap:4px; }
+.edit-status-bar .status-dot { width:7px; height:7px; border-radius:50%; }
+.edit-status-bar .dot-saved { background:var(--success); }
+.edit-status-bar .dot-unsaved { background:var(--warning); animation:pulse 1.5s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* ====== 成员管理面板 ====== */
+.member-panel { display:none; padding:20px 24px; height:100%; overflow-y:auto; }
+.member-panel.active { display:block; }
+.member-panel .panel-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+.member-panel .panel-title { font-size:20px; font-weight:600; }
+.member-search-bar { display:flex; align-items:center; gap:12px; margin-bottom:12px; background:var(--card-bg); padding:12px 16px; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,0.04); }
+.member-search-bar input { flex:1; height:36px; padding:0 14px; border:1px solid var(--border); border-radius:6px; font-size:13px; outline:none; }
+.member-search-bar input:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(24,144,255,0.1); }
+.member-selected-info { font-size:12px; color:var(--primary); font-weight:500; white-space:nowrap; }
+.member-list { background:var(--card-bg); border-radius:8px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,0.04); }
+.member-row { display:flex; align-items:center; padding:12px 16px; border-bottom:1px solid var(--border); transition:background 0.15s; cursor:pointer; }
+.member-row:hover { background:var(--table-hover); }
+.member-row:last-child { border-bottom:none; }
+.member-row.selected { background:#e6f7ff; }
+.member-checkbox { width:18px; height:18px; margin-right:12px; cursor:pointer; accent-color:var(--primary); flex-shrink:0; }
+.member-info { flex:1; min-width:0; }
+.member-name { font-size:14px; font-weight:500; }
+.member-sub { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.member-tag { display:inline-block; font-size:11px; padding:2px 10px; border-radius:12px; margin-right:8px; color:#fff; }
+.member-cell { font-size:13px; flex-shrink:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.member-role-select { padding:6px 10px; border:1px solid var(--border); border-radius:4px; font-size:12px; outline:none; cursor:pointer; min-width:110px; }
+.member-role-select:focus { border-color:var(--primary); }
+.member-role-select.option-admin { color:#ff4d4f; font-weight:600; }
+.member-role-select.option-editor { color:#faad14; font-weight:600; }
+.perm-tab { padding:10px 16px; font-size:13px; color:var(--text-secondary); cursor:pointer; border:none; background:none; border-bottom:2px solid transparent; margin-bottom:-1px; }
+.perm-tab.active { color:var(--primary); border-bottom-color:var(--primary); font-weight:600; }
+.member-role-select.option-viewer { color:#52c41a; }
+.member-action-btn { width:28px; height:28px; border:1px solid var(--border); background:#fff; border-radius:4px; cursor:pointer; font-size:14px; margin-left:8px; display:flex; align-items:center; justify-content:center; }
+.member-action-btn:hover:not(:disabled) { border-color:var(--danger); color:var(--danger); }
+.member-action-btn:disabled { opacity:0.3; cursor:default; }
+.member-add-bar { display:flex; gap:8px; margin-top:16px; padding:16px; background:var(--card-bg); border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,0.04); }
+.member-add-bar input { flex:1; height:38px; padding:0 12px; border:1px solid var(--border); border-radius:4px; font-size:13px; outline:none; }
+.member-add-bar input:focus { border-color:var(--primary); }
+.member-add-bar select { height:38px; padding:0 10px; border:1px solid var(--border); border-radius:4px; font-size:13px; outline:none; min-width:120px; }
+
+/* ====== Modal & Toast ====== */
+.modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center; z-index:2000; }
+.modal { background:#fff; border-radius:10px; box-shadow:0 8px 32px rgba(0,0,0,0.16); width:520px; max-width:90vw; max-height:85vh; overflow:hidden; }
+.modal-header { display:flex; align-items:center; justify-content:space-between; padding:18px 22px 14px; border-bottom:1px solid var(--border); }
+.modal-title { font-size:17px; font-weight:600; }
+.modal-close { background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted); }
+.modal-body { padding:20px 22px; }
+.modal-footer { display:flex; justify-content:flex-end; gap:8px; padding:14px 22px; border-top:1px solid var(--border); background:#fafafa; }
+.form-group { margin-bottom:14px; }
+.form-label { display:block; font-size:13px; font-weight:500; color:var(--text-secondary); margin-bottom:5px; }
+.form-input { width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:4px; font-size:14px; outline:none; }
+.form-input:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(24,144,255,0.1); }
+
+.toast-container { position:fixed; top:64px; right:16px; z-index:9999; display:flex; flex-direction:column; gap:8px; }
+.toast { display:flex; align-items:center; gap:8px; padding:12px 16px; border-radius:6px; background:#fff; box-shadow:0 4px 14px rgba(0,0,0,0.1); border:1px solid var(--border); font-size:13px; max-width:360px; animation:slideIn 0.3s ease; }
+@keyframes slideIn { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
+.toast.success { border-left:4px solid var(--success); }
+.toast.info { border-left:4px solid var(--primary); }
+.toast.warning { border-left:4px solid var(--warning); }
+.toast.error { border-left:4px solid var(--danger); }
+
+/* 拖拽上传 */
+.drop-zone { position:fixed; inset:0; background:rgba(24,144,255,0.1); border:3px dashed var(--primary); display:flex; align-items:center; justify-content:center; z-index:9999; opacity:0; pointer-events:none; transition:opacity 0.2s; }
+.drop-zone.active { opacity:1; }
+.drop-zone-content { background:#fff; padding:40px 60px; border-radius:8px; text-align:center; box-shadow:0 8px 30px rgba(0,0,0,0.12); }
+.drop-zone-content .icon { font-size:48px; margin-bottom:10px; }
+
+/* 右键菜单 */
+.ctx-menu { position:fixed; z-index:9999; background:#fff; border:1px solid var(--border); border-radius:6px; box-shadow:0 4px 16px rgba(0,0,0,0.1); padding:4px 0; min-width:170px; animation:menuIn 0.12s ease; }
+@keyframes menuIn { from{opacity:0;transform:scale(0.95)} to{opacity:1;transform:scale(1)} }
+.ctx-item { display:flex; align-items:center; padding:7px 14px; font-size:13px; cursor:pointer; transition:background 0.1s; }
+.ctx-item:hover { background:var(--table-hover); }
+.ctx-item.danger { color:var(--danger); }
+.ctx-item.danger:hover { background:#fff1f0; }
+.ctx-item .ctx-icon { width:18px; margin-right:8px; font-size:14px; }
+.ctx-item .ctx-shortcut { font-size:10px; color:#bfbfbf; margin-left:12px; font-family:monospace; }
+.ctx-divider { height:1px; background:#f0f0f0; margin:4px 0; }
+
+/* 字段管理 */
+.field-list { margin-bottom:14px; }
+.field-item { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid #f0f0f0; }
+.field-item .field-idx { font-size:12px; color:var(--text-muted); width:50px; flex-shrink:0; }
+.field-item input { flex:1; }
+.field-item .field-actions { display:flex; gap:3px; }
+.field-btn { width:26px; height:26px; border:1px solid #d9d9d9; background:#fff; border-radius:3px; cursor:pointer; font-size:11px; }
+.field-btn:hover:not(:disabled) { border-color:var(--primary); color:var(--primary); }
+.field-btn:disabled { opacity:0.3; cursor:default; }
+.field-btn.del:hover { border-color:var(--danger); color:var(--danger; }
+
+/* 保存状态指示器增强 */
+.save-indicator { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:10px; font-size:11px; }
+.save-indicator.saved { background:#f6ffed; color:#52c41a; border:1px solid #b7eb8f; }
+.save-indicator.unsaved { background:#fffbe6; color:#faad14; border:1px solid #ffe58f; }
+.save-indicator.saving { background:#e6f7ff; color:#1890ff; border:1px solid #91d5ff; }
+
+
+/* ====== 厂别过滤 & 推送通知 ====== */
+.fact-filter-bar { display:flex; align-items:center; gap:6px; padding:4px 10px; margin-bottom:8px; background:#e6f7ff; border:1px solid #91d5ff; border-radius:6px; font-size:12px; color:#1890ff; }
+.row-overdue .cell-text { color:#ff4d4f !important; font-weight:600; }
+.notif-item { padding:10px 14px; border-bottom:1px solid #f0f0f0; font-size:13px; }
+.notif-item.unread { background:#e6f7ff; }
+.notif-item .notif-time { font-size:11px; color:var(--text-muted); margin-top:4px; }
+.notif-empty { text-align:center; padding:40px 20px; color:var(--text-muted); }
+
+::-webkit-scrollbar { width:7px; height:7px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:#c1c1c1; border-radius:4px; }
+</style>
+</head>
+<body>
+
+<input type="file" id="importFileInput" accept=".csv,.xlsx,.xls,.tsv" style="display:none">
+
+<!-- 深色侧栏 -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo"><span class="icon">📊</span><span class="text">CollabDocs</span></div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-title">文档管理</div>
+    <a class="nav-item" onclick="window.navigateTo('import')"><span class="nav-icon">📥</span>导入文件</a>
+    <a class="nav-item active" onclick="window.navigateTo('home')"><span class="nav-icon">📄</span>文档列表</a>
+    <div class="nav-section-title" style="margin-top:8px">系统管理</div>
+    <a class="nav-item admin-only" id="navRoles" onclick="window.navigateTo('roles')"><span class="nav-icon">🔐</span>权限管理</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div>
+      <div class="user-name" id="sidebarUserName">未登录</div>
+      <span class="user-role role-viewer" id="sidebarRole">查看用户</span>
+    </div>
+  </div>
+</aside>
+
+<!-- 蓝色顶栏 -->
+<header class="app-header" id="appHeader">
+  <div class="header-left">
+    <button class="collapse-btn" onclick="window.toggleSidebar()">☰</button>
+    <div class="breadcrumb" id="breadcrumb"><span>文档列表</span></div>
+  </div>
+  <div class="header-center" id="headerCenter">
+    <span class="doc-title" id="headerTitle">文档列表</span>
+    <span class="role-tag viewer" id="headerRoleTag" onclick="window.showRoleInfo()">🟢 查看用户</span>
+    <div class="online-dots" id="onlineDots"></div>
+  </div>
+  <div class="header-right">
+    <div class="action-btn" title="推送通知" style="position:relative" onclick="window.openTaskNotifications()">🔔<span id="bellBadge" style="display:none;position:absolute;top:2px;right:0;min-width:16px;height:16px;line-height:16px;border-radius:8px;background:#ff4d4f;color:#fff;font-size:10px;text-align:center;padding:0 4px"></span></div>
+    <div class="action-btn" title="刷新" onclick="window.refreshData()">🔄</div>
+    <div class="action-btn" title="帮助" onclick="window.showSyncHelp()">❓</div>
+    <div class="user-menu" id="userMenu" onclick="window.toggleUserDropdown()">
+      <span class="username" id="headerUserName" style="font-size:13px;font-weight:500">未登录</span>
+      <span style="font-size:10px;margin-left:2px" id="userDropdownArrow">▼</span>
+    </div>
+    <div class="user-dropdown" id="userDropdown" style="display:none;position:absolute;top:56px;right:10px;background:#fff;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.12);z-index:3000;min-width:220px;padding:8px 0">
+      <div style="padding:8px 16px;font-size:12px;color:#8c8c8c;border-bottom:1px solid #f0f0f0" id="dropdownCurrentUser">当前账号</div>
+      <div class="switch-user-item" onclick="window.switchAccount()" style="padding:10px 16px;cursor:pointer;display:flex;align-items:center;gap:10px">
+        <span style="background:#1890ff;color:#fff;width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600">⇄</span>
+        <div><div style="font-size:14px;font-weight:500">切换账号</div><div style="font-size:11px;color:#8c8c8c">需重新输入用户名和密码验证</div></div>
+      </div>
+      <div class="switch-user-item" onclick="window.openChangePassword()" style="padding:10px 16px;cursor:pointer;display:flex;align-items:center;gap:10px">
+        <span style="background:#722ed1;color:#fff;width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600">🔑</span>
+        <div><div style="font-size:14px;font-weight:500">修改密码</div><div style="font-size:11px;color:#8c8c8c">更新当前账号登录密码</div></div>
+      </div>
+      <div style="border-top:1px solid #f0f0f0;margin-top:4px">
+        <div onclick="window.doLogout()" style="padding:10px 16px;cursor:pointer;font-size:13px;color:#ff4d4f">退出登录</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- 主内容 -->
+<main class="main-area" id="mainArea">
+  <!-- 文档列表内容区 -->
+  <div class="content" id="contentArea"></div>
+  
+  <!-- 编辑器视图 -->
+  <div class="editor-wrap" id="editorView">
+    <div class="editor-toolbar">
+      <div class="editor-toolbar-left">
+        <button class="tool-btn" title="撤销" onclick="window.editorUndo()">↩️</button>
+        <button class="tool-btn" title="重做" onclick="window.editorRedo()">↪️</button>
+        <span class="tool-divider"></span>
+        <!-- Excel格式化工具已移除（需求：不要加粗/斜体等格式化，只要能正常编辑表格） -->
+        <span class="tool-divider"></span>
+        <button class="tool-btn primary" id="btnInsertRow" onclick="window.editorInsertRow()" style="display:none">+ 行</button>
+        <button class="tool-btn primary" id="btnInsertCol" onclick="window.editorInsertCol()" style="display:none">+ 列</button>
+        <button class="tool-btn warning" id="btnFieldMgr" onclick="window.openFieldManager()" style="display:none">🔧 字段管理</button>
+      </div>
+      <div class="editor-toolbar-right">
+        <button class="tool-btn" id="btnExportDoc" onclick="window.exportDocFile()">📥 导出文件</button>
+        <button class="tool-btn" onclick="window.openDocLogs()">📜 操作日志</button>
+        <button class="tool-btn primary" onclick="window.editorForceSave()">💾 保存</button>
+        <button class="tool-btn" onclick="window.backToList()">✕ 关闭</button>
+      </div>
+    </div>
+    <div class="formula-bar" id="formulaBar">
+      <span class="fx-ref" id="fxRef" title="当前选中的单元格">—</span>
+      <span class="fx-icon" title="单元格内容以 = 开头即为公式。例：=A2=B2 返回 TRUE/FALSE；=IF(A2=B2,&quot;相同&quot;,&quot;不同&quot;)；列字母见表头（A、B、C…）">ƒx</span>
+      <input class="fx-input" id="fxInput" spellcheck="false" placeholder="输入或编辑当前单元格内容；以 = 开头为公式，例如 =IF(A2=B2,&quot;相同&quot;,&quot;不同&quot;)" onkeydown="window.fxKeydown(event)" onblur="window.fxBlur()" />
+    </div>
+    <div class="table-area" id="tableArea">
+      <div class="table-scroll" id="tableScroll"></div>
+    </div>
+    <div class="edit-status-bar">
+      <div class="status-item" id="editStats">共 0 行 × 0 列</div>
+      <div class="status-item" id="editDetectInfo" style="color:var(--text-secondary)"></div>
+      <div class="status-item"><span class="save-indicator saved" id="saveIndicator"><span class="status-dot dot-saved" id="saveDot"></span><span id="saveText">已保存</span></span></div>
+      <div class="status-item" id="editLastSave">最后保存: —</div>
+      <div class="status-item" id="storageInfo" style="color:var(--primary);font-weight:500;"></div>
+    </div>
+  </div>
+
+  <!-- 权限管理面板（成员管理 + 角色定义） -->
+  <div class="member-panel" id="rolePanel">
+    <!-- 成员管理区 -->
+    <div class="panel-header">
+      <h2 class="panel-title">👥 成员权限</h2>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn btn-primary" onclick="window.openBatchPermModal()" id="btnBatchPerm" style="display:none">⚙️ 批量配置权限（<span id="batchCount">0</span>人）</button>
+        <button class="btn" title="按 CSV 格式批量导入（厂别,姓名,工卡号）" onclick="document.getElementById('memberImportFile').click()">📥 批量导入成员</button>
+        <button class="btn btn-primary" onclick="window.addMemberModal()">➕ 新增成员</button>
+      </div>
+    </div>
+    <input type="file" id="memberImportFile" accept=".csv,.txt,.xlsx,.xls" style="display:none">
+    <div class="member-search-bar">
+      <input type="text" id="memberSearch" placeholder="🔍 按姓名 / 工卡号 / 用户名搜索..." oninput="window.filterMembers(this.value)">
+    </div>
+    <div class="member-list" id="memberListHeader" style="display:flex;align-items:center;padding:8px 16px;background:#fafafa;border:1px solid var(--border);border-bottom:none;border-radius:8px 8px 0 0;font-size:12px;font-weight:600;color:var(--text-muted)">
+      <span style="width:30px"></span>
+      <span style="width:120px">厂别</span>
+      <span style="width:160px">姓名</span>
+      <span style="width:120px">工卡号</span>
+      <span style="flex:1">角色</span>
+      <span style="width:130px;text-align:right">操作</span>
+    </div>
+    <div class="member-list" id="memberList"></div>
+
+    <!-- 角色定义区 -->
+    <div style="margin-top:28px;border-top:2px solid var(--border);padding-top:20px">
+      <div class="panel-header" style="margin-bottom:12px">
+        <h2 class="panel-title">🔐 角色定义</h2>
+        <button class="btn btn-primary" onclick="window.createRoleModal()">➕ 新建自定义角色</button>
+      </div>
+      <div id="roleManagerContent"></div>
+    </div>
+  </div>
+
+</main>
+
+<div class="drop-zone" id="dropZone"><div class="drop-zone-content"><div class="icon">📤</div><h3>释放文件以导入</h3><p style="color:var(--text-muted);margin-top:6px">支持 .xlsx .csv .tsv 格式</p></div></div>
+<div class="toast-container" id="toastContainer"></div>
+<div class="ctx-menu" id="ctxMenu" style="display:none"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  // ====== 状态 ======
+  let currentView = 'home'; // home | import | editor | members | roles | audit | tasks
+  let currentDocId = null;
+  let currentUser = null;
+  let myRole = 'viewer'; // 当前文档角色
+  let myPermissions = {}; // 细粒度权限映射 {"import":true,"cell-edit":true,...}
+  let roleList = []; // 全部角色（含自定义）
+  let onlineUsers = [];
+
+  // 权限目录（与后端保持一致）
+  const PERM_CATALOG = {
+    import:       { label: '导入文件',   group: '文件管理' },
+    export:       { label: '导出文件',   group: '文件管理' },
+    'cell-edit':  { label: '编辑单元格', group: '内容编辑' },
+    'row-add':    { label: '添加行',     group: '结构修改' },
+    'row-delete': { label: '删除行',     group: '结构修改' },
+    'col-add':    { label: '添加列',     group: '结构修改' },
+    'col-delete': { label: '删除列',     group: '结构修改' },
+    'field-rename': { label: '重命名字段', group: '结构修改' },
+    'manage-members': { label: '管理成员', group: '管理' },
+    'delete-doc': { label: '删除文档',   group: '管理' },
+  };
+  let socket = null;
+  let rowStatusMap = {};       // 行级自动推送状态（红字/周期）
+  let rowReal = [];            // 显示位置→真实行号映射（厂别过滤后由后端提供）
+  let docRowTotal = 0;         // 表格真实总行数
+  let taskNotifications = [];  // 推送记录（当前账户）
+  let taskUnread = 0;          // 未读推送数
+  const myUser = { id:'u-'+Math.random().toString(36).slice(2,10), name:'用户' };
+  let joinedDocId = null; // 当前已加入的实时协同房间（按文档）
+
+  // 编辑器数据
+  let columns = [];
+  let rows = [];
+  let docLogs = []; // 文档自带操作日志（表格"操作日志"列数据源）
+  let docLockedCols = []; // 超管锁定的字段名列表（不可重命名）
+  let selectedCell = { row:-1, col:-1 };
+  let editCell = null;
+  let hasUnsaved = false;
+  const undoStack = [], redoStack = [];
+
+  // 文档列表数据
+  let docList = [];
+  let viewMode = 'list';
+  let filterKeyword = '';
+
+  // ====== 本地存储键名常量 ======
+  const LS_PREFIX = 'collabdocs_';
+  const LS_DOC_DATA = (docId) => LS_PREFIX + 'doc_' + docId;
+  const LS_DOC_LIST = LS_PREFIX + 'doclist';
+  // ====== 数据持久化核心函数 ======
+
+  /**
+   * 将当前编辑器的表格数据保存到 localStorage
+   * 这是解决"导入修改后重开丢失数据"问题的核心
+   */
+  function saveDocToLocal(docId) {
+    if (!docId || !columns.length) return;
+    const docData = {
+      columns: columns,
+      rows: rows,
+      savedAt: new Date().toISOString(),
+      savedBy: currentUser?.displayName || myUser.name,
+      rowCount: rows.length,
+      colCount: columns.length
+    };
+    try {
+      localStorage.setItem(LS_DOC_DATA(docId), JSON.stringify(docData));
+      console.log(`[PERSIST] 文档 ${docId} 已保存到 localStorage (${rows.length}行×${columns.length}列)`);
+      return true;
+    } catch(e) {
+      console.error('[PERSIST] localStorage 保存失败:', e);
+      window.showToast('本地存储空间不足！请清理浏览器缓存', 'error');
+      return false;
+    }
+  }
+
+  /**
+   * 从 localStorage 加载文档数据
+   * 优先使用本地缓存（包含用户的最新编辑）
+   */
+  function loadDocFromLocal(docId) {
+    try {
+      const raw = localStorage.getItem(LS_DOC_DATA(docId));
+      if (raw) {
+        const data = JSON.parse(raw);
+        console.log(`[PERSIST] 从 localStorage 加载文档 ${docId}: ${data.rowCount||0}行×${data.colCount||0}列, 保存时间: ${data.savedAt}`);
+        return data;
+      }
+    } catch(e) {
+      console.error('[PERSIST] localStorage 读取失败:', e);
+    }
+    return null;
+  }
+
+  /**
+   * 同时尝试保存到后端API（如果可用）
+   * 完整链路：localStorage(即时) → 后端API(异步) → WebSocket广播(实时)
+   */
+  // ====== 实时同步：定时从数据库拉取最新表格数据 ======
+  let docPollTimer = null;
+  let lastDocVersion = 0;
+
+  function startDocPolling() {
+    stopDocPolling();
+    // 每 3 秒从数据库拉取一次最新数据，保证多人编辑一致
+    docPollTimer = setInterval(() => {
+      if (!currentDocId) return;
+      // 正在编辑单元格时不拉取（避免覆盖输入框内容）
+      if (editCell) return;
+      fetch('/api/documents/' + currentDocId,
+        { headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {} })
+        .then(r => r.json())
+        .then(doc => {
+          if (!doc || !doc.data || !doc.data.columns) return;
+          // 仅在数据版本变化时更新（避免无谓重渲染）
+          const ver = doc.updatedAt || '';
+          const newColumns = doc.data.columns;
+          const newRows = doc.data.rows;
+          if (ver === lastDocVersion) return;
+          // 校验数据确实不同才替换
+          const sig = JSON.stringify([newColumns, newRows]);
+          const oldSig = JSON.stringify([columns, rows]);
+          if (sig === oldSig) { lastDocVersion = ver; return; }
+          // 替换为数据库最新数据
+          columns = newColumns;
+          rows = newRows;
+          rowReal = Array.isArray(doc.data.rowReal) ? doc.data.rowReal : newRows.map((_, i) => i);
+          docRowTotal = doc.data.rowTotal || newRows.length;
+          docLogs = doc.data.logs || docLogs;
+          docLockedCols = doc.data.lockedCols || docLockedCols;
+          lastDocVersion = ver;
+          renderEditor();
+          updateEditStats && updateEditStats();
+          console.log('[SYNC] 已从数据库拉取最新数据 (版本 ' + ver + ')');
+        })
+        .catch(() => {});
+    }, 3000);
+  }
+
+  function stopDocPolling() {
+    if (docPollTimer) { clearInterval(docPollTimer); docPollTimer = null; }
+  }
+
+  // 手动立即拉取一次
+  function refreshDocFromDb() {
+    if (!currentDocId) return Promise.resolve();
+    return fetch('/api/documents/' + currentDocId,
+      { headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {} })
+      .then(r => r.json())
+      .then(doc => {
+        if (!doc || !doc.data || !doc.data.columns) return;
+        if (editCell) return; // 编辑中不覆盖
+        columns = doc.data.columns;
+        rows = doc.data.rows;
+        docLogs = doc.data.logs || docLogs;
+        lastDocVersion = doc.updatedAt || '';
+        renderEditor();
+        if (updateEditStats) updateEditStats();
+      })
+      .catch(() => {});
+  }
+
+  function saveCellToBackend(ri, ci, newVal, expectedVal) {
+    if (!currentDocId) return Promise.resolve();
+    return fetch('/api/documents/' + currentDocId + '/data', {
+      method: 'PATCH',
+      headers: Object.assign(
+        { 'Content-Type': 'application/json' },
+        currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {}
+      ),
+      body: JSON.stringify({ operation: { type: 'cell-update', payload: { row: ri, col: ci, newValue: newVal, expectedValue: expectedVal } } })
+    })
+      .then(r => r.json().then(d => ({ status: r.status, d })))
+      .then(({ status }) => {
+        // 409 = 该单元格已被他人修改（乐观并发控制），刷新为最新内容
+        if (status === 409) {
+          window.showToast('该单元格已被他人修改，已刷新为最新内容', 'warning');
+          reloadCurrentDoc();
+        }
+      })
+      .catch(() => {}); // 静默失败，不影响用户体验
+  }
+
+
+  function saveDocToBackend(docId) {
+    if (!docId) return;
+    const payload = {
+      data: {
+        columns: columns,
+        rows: rows,
+        lockedCols: docLockedCols || [],
+        logs: docLogs,
+        name: document.getElementById('headerTitle')?.textContent || '',
+      }
+    };
+    
+    fetch('/api/documents/' + docId, {
+      method: 'PUT',
+      headers: Object.assign(
+        { 'Content-Type': 'application/json' },
+        currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {}
+      ),
+      body: JSON.stringify(payload)
+    })
+    .then(r => r.json().then(d => ({ ok: r.ok, data: d })))
+    .then(({ ok, data }) => {
+      if (!ok) {
+        window.showToast('保存失败: ' + (data.error || '权限不足'), 'warning');
+        return;
+      }
+      broadcastOp({ type:'fullSync', docId });
+    })
+    .catch(err => {
+      window.showToast('保存失败: ' + err.message, 'warning');
+    });
+  }
+
+  /**
+   * 文档列表持久化
+   */
+  function saveDocListToLocal() {
+    try {
+      const slimList = docList.map(d => ({
+        id: d.id, title: d.title, docType: d.docType,
+        createdAt: d.createdAt, updatedAt: d.updatedAt,
+        owner: d.owner, rowCount: d.rowCount, colCount: d.colCount
+      }));
+      localStorage.setItem(LS_DOC_LIST, JSON.stringify(slimList));
+    } catch(e) { console.error('[DOCLIST] 保存失败:', e); }
+  }
+
+  function loadDocListFromLocal() {
+    try {
+      const raw = localStorage.getItem(LS_DOC_LIST);
+      if (raw) {
+        docList = JSON.parse(raw);
+        console.log(`[DOCLIST] 从本地加载 ${docList.length} 个文档`);
+        return true;
+      }
+    } catch(e) { console.error('[DOCLIST] 加载失败:', e); }
+    return false;
+  }
+
+  // ====== Toast ======
+  window.showToast = function(msg, type) {
+    const c = document.getElementById('toastContainer');
+    const el = document.createElement('div');
+    el.className = 'toast ' + (type || 'info');
+    const icons = { success:'✅', info:'ℹ️', warning:'⚠️', error:'❌' };
+    // 统一转义，避免单元格/任务内容等用户数据通过 toast 注入 HTML
+    el.innerHTML = `<span>${icons[type]||''}</span><span>${escHtml(msg)}</span>`;
+    c.appendChild(el);
+    setTimeout(() => { el.style.opacity='0'; el.style.transition='opacity 0.3s'; setTimeout(()=>el.remove(),300); }, 2800);
+  };
+
+  // ====== 导航 ======
+  window.navigateTo = function(view) {
+    if (view === 'import') { document.getElementById('importFileInput').click(); return; }
+    if (view === 'roles' && myRole !== 'admin' && myRole !== 'manager') { window.showToast('仅超管/管理员可管理权限', 'warning'); return; }
+    
+    currentView = view;
+    
+    // 切换视图显示
+    document.getElementById('editorView').classList.toggle('active', view === 'editor');
+    document.getElementById('rolePanel').classList.toggle('active', view === 'roles');
+    document.getElementById('contentArea').style.display = (view === 'home') ? '' : 'none';
+
+    
+    if (view === 'roles') {
+      renderRoleManager();
+      // 权限是文档级的：未打开文档时自动使用第一个文档作为上下文
+      if (!getMembersDocId() && docList.length > 0) {
+        membersDocId = docList[0].id;
+      }
+      renderMemberPanel();
+    }
+    
+    refreshUI();
+  };
+
+  window.backToList = function() {
+    currentView = 'home';
+    currentDocId = null;
+    leaveDocRoom();
+    onlineUsers = [];
+    updateOnlineDots();
+    document.getElementById('editorView').classList.remove('active');
+    document.getElementById('rolePanel').classList.remove('active');
+    document.getElementById('contentArea').style.display = '';
+    stopRowStatusPolling();
+    refreshUI();
+  };
+
+  function refreshUI() {
+    document.querySelectorAll('.nav-item').forEach(el => {
+      el.classList.toggle('active', el.onclick && el.onclick.toString().includes(currentView));
+    });
+    const bc = document.getElementById('breadcrumb');
+    if (currentDocId && currentView === 'editor') {
+      const doc = docList.find(d => d.id === currentDocId);
+      bc.innerHTML = `<span>文档列表</span><span class="sep">/</span><span>${escHtml(doc ? doc.title : '文档')}</span>`;
+      document.getElementById('headerTitle').textContent = doc ? doc.title : '';
+    } else if (currentView === 'roles') {
+      bc.innerHTML = `<span>系统管理</span><span class="sep">/</span><span>权限管理</span>`;
+      document.getElementById('headerTitle').textContent = '权限管理';
+    } else {
+      bc.innerHTML = `<span>文档列表</span>`;
+      document.getElementById('headerTitle').textContent = '文档列表';
+    }
+    updateRoleUI();
+    if (!currentDocId && currentView === 'home') renderDocList();
+  }
+
+  // 细粒度权限判断（admin 角色永远拥有全部权限）
+  function hasPerm(key) {
+    if (myRole === 'admin') return true;
+    if (currentUser && currentUser.role === 'admin') return true; // 超管全局权限
+    return myPermissions && myPermissions[key] === true;
+  }
+
+  function getRoleLabel(roleName) {
+    const r = roleList.find(x => x.name === roleName);
+    return r ? (r.isSystem ? '🔴 ' + r.label : '🟣 ' + r.label) : '🟢 未知角色';
+  }
+
+  function updateRoleUI() {
+    const roleInfo = roleList.find(x => x.name === myRole);
+    const label = roleInfo ? roleInfo.label : myRole;
+    const color = roleInfo ? roleInfo.color : '#52c41a';
+    document.getElementById('headerRoleTag').textContent = '● ' + label;
+    document.getElementById('headerRoleTag').className = 'role-tag';
+    document.getElementById('headerRoleTag').style.background = color + '55';
+    document.getElementById('sidebarRole').textContent = label;
+    document.getElementById('sidebarRole').className = 'user-role';
+    document.getElementById('sidebarRole').style.background = color;
+    // Member/role panel visible for system superadmin/manager
+    const isSysMgr = !!(currentUser && (currentUser.systemRole === 'superadmin' || currentUser.systemRole === 'manager'));
+    document.getElementById('navRoles').classList.toggle('visible', isSysMgr || myRole === 'admin');
+    // 工具栏按钮（按细粒度权限）
+    document.getElementById('btnInsertRow').style.display = hasPerm('row-add') ? '' : 'none';
+    document.getElementById('btnInsertCol').style.display = hasPerm('col-add') ? '' : 'none';
+    document.getElementById('btnFieldMgr').style.display = hasPerm('field-rename') ? '' : 'none';
+    document.getElementById('btnExportDoc').style.display = hasPerm('export') ? '' : 'none';
+  }
+
+  window.showRoleInfo = function() {
+    const roleInfo = roleList.find(x => x.name === myRole);
+    const label = roleInfo ? roleInfo.label : myRole;
+    const desc = roleInfo && roleInfo.description ? roleInfo.description : '自定义角色';
+    const permNames = Object.keys(PERM_CATALOG).filter(k => hasPerm(k)).map(k => PERM_CATALOG[k].label).join('、');
+    window.showToast(`${label}：${desc}${permNames ? '（拥有: ' + permNames + '）' : '（无任何权限）'}`, 'info');
+  };
+
+  window.showSyncHelp = function() {
+    alert(`📖 企业协同表格系统 v5.1 — 使用说明
+
+【三级权限体系】
+• 管理员（最高）：导入表格、增删行列、字段管理、成员管理、全编辑
+• 编辑用户（中级）：添加行列、编辑所有单元格内容
+• 查看用户（最低）：只读模式，仅可查看
+
+【表格操作】
+• 表头每个字段名右侧有 + / − 按钮
+  → + 在右侧添加新列  → − 删除当前列（至少保留一列）
+• 行号列悬停显示 ↑ / × 按钮
+  → ↑ 在上方插入行  → × 删除当前行
+
+【💾 数据保存机制（已修复）】
+✅ 点击"保存"按钮 → 数据写入 localStorage（永久存储）
+✅ 编辑单元格后自动标记为"未保存"
+✅ 关闭再打开同一文档 → 自动从 localStorage 恢复
+✅ 后端在线时同步推送到数据库 + 广播给其他用户
+✅ 即使刷新网页或关闭浏览器，数据也不会丢失！
+
+【数据完整链路】
+前端编辑 → localStorage(即时) → API PUT(异步) → 数据库持久化 → WebSocket广播(实时)
+
+【技术方案】Node.js + Socket.io / Go + gorilla/websocket`);
+  };
+
+  // ====== 侧栏折叠 ======
+  window.toggleSidebar = function() {
+    const sb = document.getElementById('sidebar');
+    const hd = document.getElementById('appHeader');
+    const ma = document.getElementById('mainArea');
+    if (sb.style.width==='0px'||sb.style.display==='none') {
+      sb.style.width=''; sb.style.display='';
+      hd.style.left=''; ma.style.marginLeft='';
+    } else {
+      sb.style.width='0'; sb.style.display='none';
+      hd.style.left='0'; ma.style.marginLeft='0';
+    }
+  };
+
+  // ====== 文档列表页 ======
+  function renderDocList() {
+    const filtered = filterKeyword ? docList.filter(d => d.title.toLowerCase().includes(filterKeyword)) : docList;
+    const el = document.getElementById('contentArea');
+    el.innerHTML = `
+    <div class="page-header">
+      <h2 class="page-title">📄 文档列表</h2>
+      <div class="page-actions">
+        <button class="btn btn-primary" onclick="document.getElementById('importFileInput').click()">📥 导入文件</button>
+        <button class="btn" onclick='window.createNewDoc()'>➕ 新建空白文档</button>
+      </div>
+    </div>
+    <div class="filter-bar">
+      <input class="search-input" placeholder="搜索文档名称..." oninput="window.filterDocs(this.value)">
+      <select onchange="window.sortDocs(this.value)" style="width:130px">
+        <option value="updated">最近修改</option><option value="created">创建时间</option><option value="name">名称 A-Z</option>
+      </select>
+      <button class="btn btn-primary" onclick="window.renderDocList()">查询</button>
+    </div>
+    <div class="view-toggle">
+      <div class="tabs">
+        <span class="tab ${viewMode==='list'?'active':''}" onclick="window.setViewMode('list')">📋 列表</span>
+        <span class="tab ${viewMode==='card'?'active':''}" onclick="window.setViewMode('card')">📇 卡片</span>
+      </div>
+      <span class="result-count">共 ${filtered.length} 条记录 ${hasUnsaved?'<span style="color:var(--warning);margin-left:8px">⚠ 有未保存的更改</span>':''}</span>
+    </div>
+    ${viewMode === 'card' ? renderCardView(filtered) : renderListView(filtered)}
+    ${filtered.length > 10 ? `
+    <div class="pagination">
+      <button disabled>‹</button><button class="active">1</button><button>2</button><button disabled>›</button>
+      <span class="page-info">第1页/共${Math.ceil(filtered.length/10)}页</span>
+    </div>` : ''}`;
+
+    document.getElementById('breadcrumb').innerHTML = '<span>文档列表</span>';
+    document.getElementById('headerTitle').textContent = '文档列表';
+  }
+
+  function renderCardView(filtered) {
+    return `<div class="card-grid">${filtered.map(d => {
+      return `
+      <div class="doc-card" onclick="window.openEditor('${d.id}')">
+        <div class="card-actions"><button onclick="event.stopPropagation();" title="更多">⋮</button></div>
+        <div class="card-icon">${d.docType==='spreadsheet'?'📊':'📄'}</div>
+        <div class="card-title">${escHtml(d.title)}</div>
+        <div class="card-meta">${formatTime(d.updatedAt)} · ${d.rowCount||0}行×${d.colCount||0}列</div>
+      </div>`;
+    }).join('')}</div>`;
+  }
+
+  function renderListView(filtered) {
+    return `<div class="table-container">
+      <table class="data-table">
+        <thead><tr>
+          <th class="col-num">#</th><th>文档名称</th><th>创建者</th><th>最后修改</th><th>数据</th><th class="col-actions">操作</th>
+        </tr></thead>
+        <tbody>${filtered.length===0?
+          `<tr><td colspan="6" class="empty-cell"><div class="empty-icon">📝</div>暂无文档</td></tr>`:
+          filtered.map((d,i) => `
+        <tr style="cursor:pointer" ondblclick="window.openEditor('${d.id}')">
+          <td class="col-num">${i+1}</td>
+          <td>${d.docType==='spreadsheet'?'📊':'📄'} <b>${escHtml(d.title)}</b></td>
+          <td>${escHtml(d.owner||'—')}</td>
+          <td>${formatTime(d.updatedAt)}</td>
+          <td>${d.rowCount||0}行×${d.colCount||0}列</td>
+          <td class="col-actions">
+            <button onclick="event.stopPropagation();window.openEditor('${d.id}')">打开</button>
+            <button class="btn-del" onclick="event.stopPropagation();window.deleteDoc('${d.id}')">删除</button>
+          </td>
+        </tr>`).join('')}</tbody>
+      </table></div>`;
+  }
+
+  window.renderDocList = renderDocList;
+  window.setViewMode = function(m) { viewMode = m; renderDocList(); };
+  window.filterDocs = function(kw) { filterKeyword = kw.toLowerCase(); renderDocList(); };
+  window.sortDocs = function(by) { docList.sort((a,b)=>by==='name'?a.title.localeCompare(b.title):b.updatedAt.localeCompare(a.updatedAt)); renderDocList(); };
+  window.createNewDoc = function() {
+    const overlay = document.createElement('div'); overlay.className='modal-overlay';
+    overlay.innerHTML = `<div class="modal"><div class="modal-header"><span class="modal-title">新建文档</span><button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body"><div class="form-group"><label class="form-label">文档名称</label><input class="form-input" id="newDocName" value="未命名文档"></div></div>
+      <div class="modal-footer"><button class="btn" onclick="this.closest('.modal-overlay').remove()">取消</button><button class="btn btn-primary" onclick="window.confirmCreateDoc()">创建</button></div></div>`;
+    overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
+    document.body.appendChild(overlay);
+    setTimeout(()=>document.getElementById('newDocName').select(),50);
+  };
+  window.confirmCreateDoc = function() {
+    const name = document.getElementById('newDocName').value.trim()||'未命名文档';
+    document.querySelector('.modal-overlay')?.remove();
+    // 调用后端创建文档（获取真实 id，保证保存不 404）
+    fetch('/api/documents', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {}),
+      body: JSON.stringify({ title: name, docType: 'spreadsheet' }),
+    })
+      .then(r => r.json().then(d => ({ ok: r.ok, data: d })))
+      .then(({ ok, data }) => {
+        if (!ok) throw new Error(data.error || '创建失败');
+        const docId = data.document.id;
+        window.showToast(`已创建「${name}」`, 'success');
+        fetchDocList();
+        // 自动打开新建的文档
+        setTimeout(() => window.openEditor(docId), 300);
+      })
+      .catch(err => window.showToast('创建失败: ' + err.message, 'warning'));
+  };
+  window.deleteDoc = function(id) {
+    if (!confirm('确定删除此文档？删除后不可恢复。')) return;
+    fetch('/api/documents/' + id, {
+      method: 'DELETE',
+      headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {},
+    })
+      .then(r => r.json().then(d => ({ ok: r.ok, data: d })))
+      .then(({ ok, data }) => {
+        if (!ok) throw new Error(data.error || '删除失败');
+        fetchDocList();
+        window.showToast('文档已删除', 'success');
+      })
+      .catch(err => {
+        window.showToast('删除失败: ' + err.message, 'warning');
+      });
+  };
+
+  function formatTime(t) {
+    if (!t) return '—';
+    const d = new Date(t);
+    if (isNaN(d.getTime())) return '—';
+    const pad = n => String(n).padStart(2, '0');
+    // 统一显示：YYYY-MM-DD HH:mm:ss
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+
+  // ====== 编辑器（从数据库加载，不读本地缓存）======
+  window.openEditor = function(docId) {
+    currentDocId = docId;
+    currentView = 'editor';
+    onlineUsers = [];
+    updateOnlineDots();
+    joinDocRoom(docId);
+
+    // 先显示编辑器骨架 + 加载中
+    document.getElementById('contentArea').style.display = 'none';
+    document.getElementById('rolePanel').classList.remove('active');
+    document.getElementById('editorView').classList.add('active');
+    stopRowStatusPolling();
+    undoStack.length = 0; redoStack.length = 0;
+    selectedCell = { row:-1, col:-1 }; editCell = null;
+    hasUnsaved = false;
+    lastDocVersion = '';
+    columns = [];
+    rows = [];
+    docLogs = [];
+    const scrollEl = document.getElementById('tableScroll');
+    if (scrollEl) scrollEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:200px;color:var(--text-muted);font-size:14px">⏳ 正在从数据库加载数据...</div>';
+    refreshUI();
+
+    // 从后端拉取完整数据（不读 localStorage，避免显示其他主机的未保存数据）
+    fetch('/api/documents/' + docId,
+      { headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {} })
+      .then(r => r.json())
+      .then(doc => {
+        if (doc && doc.data) {
+          columns = doc.data.columns || [];
+          rows = doc.data.rows || [];
+          docLogs = doc.data.logs || [];
+          docLockedCols = doc.data.lockedCols || [];
+          docRowTotal = doc.data.rowTotal || doc.data.rows.length;
+          rowReal = Array.isArray(doc.data.rowReal) ? doc.data.rowReal : doc.data.rows.map((_, i) => i);
+        } else {
+          columns = [];
+          rows = [];
+          docLogs = [];
+          docLockedCols = [];
+          rowReal = [];
+          docRowTotal = 0;
+        }
+        // 从后端获取细粒度权限（每个文档独立解析）
+        if (doc.myRole) myRole = doc.myRole;
+        if (doc.myPermissions) myPermissions = doc.myPermissions;
+        openEditorFinal();
+        fetchRowStatus();
+        updateStorageInfo('后端数据库');
+      })
+      .catch(() => {
+        // 后端不可用：显示错误，不加载任何本地缓存数据
+        if (scrollEl) scrollEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:200px;color:var(--danger);font-size:14px">❌ 无法连接服务器加载数据，请检查后端是否运行</div>';
+        window.showToast('加载失败：无法连接后端服务器', 'warning');
+      });
+  };
+
+  function updateStorageInfo(source) {
+    const el = document.getElementById('storageInfo');
+    if (el) el.textContent = '📦 ' + source;
+  }
+
+  function openEditorFinal() {
+    document.getElementById('contentArea').style.display = 'none';
+    document.getElementById('rolePanel').classList.remove('active');
+    document.getElementById('editorView').classList.add('active');
+    undoStack.length = 0; redoStack.length = 0;
+    selectedCell = { row:-1, col:-1 }; editCell = null;
+    hasUnsaved = false;
+    lastDocVersion = '';
+    refreshUI();
+    renderEditor();
+    fetchRowStatus();
+    startRowStatusPolling();
+    // 开启实时同步：定时从数据库拉取最新数据
+    startDocPolling();
+  }
+
+  // ====== 公式引擎（类 Excel：=A2=B2、=IF(...) 等） ======
+  function colLetter(idx) {
+    let s = '', n = idx + 1;
+    while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+  function parseCellRef(ref) {
+    const m = /^([A-Za-z]+)([1-9][0-9]*)$/.exec(String(ref).trim());
+    if (!m) return null;
+    let ci = 0;
+    for (const ch of m[1].toUpperCase()) ci = ci * 26 + (ch.charCodeAt(0) - 64);
+    return { ri: parseInt(m[2], 10) - 1, ci: ci - 1 };
+  }
+  function cellRawAt(rows, columns, ri, ci) {
+    if (ri < 0 || ri >= rows.length || ci < 0 || ci >= columns.length) return null;
+    const v = rows[ri][columns[ci].field];
+    return v == null ? '' : String(v);
+  }
+  function valueOfCell(raw) {
+    if (raw === '') return { empty: true };
+    const t = String(raw).trim();
+    if (/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t)) return Number(t);
+    return String(raw);
+  }
+  function tokenizeFormula(src) {
+    const tokens = [];
+    let i = 0;
+    while (i < src.length) {
+      const c = src[i];
+      if (c === ' ' || c === '\t' || c === '\r' || c === '\n') { i++; continue; }
+      if ((c >= '0' && c <= '9') || (c === '.' && src[i+1] >= '0' && src[i+1] <= '9')) {
+        let j = i;
+        while (j < src.length && ((src[j] >= '0' && src[j] <= '9') || src[j] === '.')) j++;
+        const num = parseFloat(src.slice(i, j));
+        if (!isFinite(num)) throw new Error('数字格式不正确');
+        tokens.push({ type: 'num', value: num });
+        i = j; continue;
+      }
+      if (c === '"' || c === "'") {
+        const q = c; let j = i + 1, s = '', closed = false;
+        while (j < src.length) {
+          if (src[j] === q) {
+            if (src[j+1] === q) { s += q; j += 2; continue; }
+            j++; closed = true; break;
+          }
+          s += src[j]; j++;
+        }
+        if (!closed) throw new Error('字符串没有闭合');
+        tokens.push({ type: 'str', value: s });
+        i = j; continue;
+      }
+      if (/[A-Za-z_]/.test(c)) {
+        let j = i;
+        while (j < src.length && /[A-Za-z0-9_]/.test(src[j])) j++;
+        tokens.push({ type: 'id', value: src.slice(i, j) });
+        i = j; continue;
+      }
+      const two = src.slice(i, i + 2);
+      if (two === '<>' || two === '<=' || two === '>=') { tokens.push({ type: two }); i += 2; continue; }
+      if ('=<>+-*/%^&(),:'.includes(c)) { tokens.push({ type: c }); i++; continue; }
+      throw new Error('无法识别的字符「' + c + '」');
+    }
+    tokens.push({ type: 'eof' });
+    return tokens;
+  }
+  function parseFormulaExpr(src) {
+    const tokens = tokenizeFormula(src);
+    let pos = 0;
+    const peek = () => tokens[pos];
+    const next = () => tokens[pos++];
+    const expect = t => { const tk = next(); if (tk.type !== t) throw new Error('缺少「' + t + '」'); return tk; };
+    function parseExpr() { return parseComparison(); }
+    function parseComparison() {
+      let left = parseConcat();
+      while (peek().type === '=' || peek().type === '<>' || peek().type === '<' || peek().type === '>' || peek().type === '<=' || peek().type === '>=') {
+        const op = next().type; const right = parseConcat();
+        left = { type: 'binary', op, left, right };
+      }
+      return left;
+    }
+    function parseConcat() {
+      let left = parseAdditive();
+      while (peek().type === '&') { next(); const right = parseAdditive(); left = { type: 'binary', op: '&', left, right }; }
+      return left;
+    }
+    function parseAdditive() {
+      let left = parseMultiplicative();
+      while (peek().type === '+' || peek().type === '-') { const op = next().type; const right = parseMultiplicative(); left = { type: 'binary', op, left, right }; }
+      return left;
+    }
+    function parseMultiplicative() {
+      let left = parseUnary();
+      while (peek().type === '*' || peek().type === '/') { const op = next().type; const right = parseUnary(); left = { type: 'binary', op, left, right }; }
+      return left;
+    }
+    function parseUnary() {
+      if (peek().type === '-') { next(); return { type: 'unary', op: '-', operand: parseUnary() }; }
+      if (peek().type === '+') { next(); return parseUnary(); }
+      return parsePower();
+    }
+    function parsePower() {
+      const left = parsePostfix();
+      if (peek().type === '^') { next(); return { type: 'binary', op: '^', left, right: parsePower() }; }
+      return left;
+    }
+    function parsePostfix() {
+      let node = parsePrimary();
+      while (peek().type === '%') { next(); node = { type: 'unary', op: '%', operand: node }; }
+      return node;
+    }
+    function parsePrimary() {
+      const tk = next();
+      if (tk.type === 'num') return { type: 'num', value: tk.value };
+      if (tk.type === 'str') return { type: 'str', value: tk.value };
+      if (tk.type === 'id') {
+        const up = tk.value.toUpperCase();
+        if (up === 'TRUE') return { type: 'bool', value: true };
+        if (up === 'FALSE') return { type: 'bool', value: false };
+        if (/^[A-Z]+[0-9]+$/.test(tk.value)) {
+          if (peek().type === ':') {
+            next();
+            const tk2 = next();
+            if (tk2.type !== 'id' || !/^[A-Z]+[0-9]+$/.test(tk2.value)) throw new Error('区域引用格式错误');
+            return { type: 'range', from: up, to: tk2.value.toUpperCase() };
+          }
+          return { type: 'ref', ref: up };
+        }
+        expect('(');
+        const args = [];
+        if (peek().type !== ')') {
+          args.push(parseExpr());
+          while (peek().type === ',') { next(); args.push(parseExpr()); }
+        }
+        expect(')');
+        return { type: 'call', name: up, args };
+      }
+      if (tk.type === '(') { const e = parseExpr(); expect(')'); return e; }
+      throw new Error('无法解析该表达式');
+    }
+    const ast = parseExpr();
+    if (peek().type !== 'eof') throw new Error('表达式后存在无法解析的内容');
+    return ast;
+  }
+  function isTruthyVal(v) {
+    if (Array.isArray(v)) throw new Error('区域不能直接参与判断，请使用 SUM/COUNT 等函数');
+    if (v && v.empty) return false;
+    if (typeof v === 'boolean') return v;
+    if (typeof v === 'number') return v !== 0;
+    return String(v).trim() !== '';
+  }
+  function toNumVal(v) {
+    if (Array.isArray(v)) throw new Error('区域不能直接参与计算，请使用 SUM/COUNT 等函数');
+    if (v && v.empty) return 0;
+    if (typeof v === 'number') return v;
+    if (typeof v === 'boolean') return v ? 1 : 0;
+    const s = String(v).trim();
+    if (s === '') return 0;
+    if (/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s)) return Number(s);
+    throw new Error('文本「' + String(v) + '」不能参与计算');
+  }
+  function toTextVal(v) {
+    if (Array.isArray(v)) throw new Error('区域不能直接拼接文本');
+    if (v && v.empty) return '';
+    if (typeof v === 'number') return String(v);
+    if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+    return String(v);
+  }
+  function comparableVal(v) {
+    if (Array.isArray(v)) throw new Error('区域不能直接参与比较');
+    if (v && v.empty) return { type: 'empty' };
+    if (typeof v === 'number') return { type: 'num', value: v };
+    if (typeof v === 'boolean') return { type: 'num', value: v ? 1 : 0 };
+    const s = String(v).trim();
+    if (s !== '' && /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(s)) return { type: 'num', value: Number(s) };
+    return { type: 'str', value: String(v) };
+  }
+  function applyCompare(a, b, op) {
+    if (a.type === 'empty' && b.type === 'empty') { a = { type: 'str', value: '' }; b = { type: 'str', value: '' }; }
+    else if (a.type === 'empty') a = b.type === 'num' ? { type: 'num', value: 0 } : { type: 'str', value: '' };
+    else if (b.type === 'empty') b = a.type === 'num' ? { type: 'num', value: 0 } : { type: 'str', value: '' };
+    if (a.type !== b.type) {
+      a = { type: 'str', value: a.type === 'num' ? String(a.value) : String(a.value) };
+      b = { type: 'str', value: b.type === 'num' ? String(b.value) : String(b.value) };
+    }
+    if (a.type === 'num') {
+      switch (op) {
+        case '=': return a.value === b.value;
+        case '<>': return a.value !== b.value;
+        case '<': return a.value < b.value;
+        case '>': return a.value > b.value;
+        case '<=': return a.value <= b.value;
+        case '>=': return a.value >= b.value;
+      }
+    } else {
+      switch (op) {
+        case '=': return String(a.value) === String(b.value);
+        case '<>': return String(a.value) !== String(b.value);
+        case '<': return String(a.value) < String(b.value);
+        case '>': return String(a.value) > String(b.value);
+        case '<=': return String(a.value) <= String(b.value);
+        case '>=': return String(a.value) >= String(b.value);
+      }
+    }
+    throw new Error('未知的比较运算符');
+  }
+  function evalFormulaNode(node, ctx) {
+    switch (node.type) {
+      case 'num': return node.value;
+      case 'str': return node.value;
+      case 'bool': return node.value;
+      case 'ref': return evalRef(node.ref, ctx);
+      case 'range': return evalRange(node.from, node.to, ctx);
+      case 'unary':
+        if (node.op === '%') return toNumVal(evalFormulaNode(node.operand, ctx)) / 100;
+        if (node.op === '-') return -toNumVal(evalFormulaNode(node.operand, ctx));
+        return evalFormulaNode(node.operand, ctx);
+      case 'binary': return evalBinaryNode(node, ctx);
+      case 'call': return evalCallNode(node, ctx);
+    }
+    throw new Error('未知的公式节点');
+  }
+  function evalRef(ref, ctx) {
+    const rc = parseCellRef(ref);
+    if (!rc) throw new Error('无效的单元格引用「' + ref + '」');
+    if (rc.ri === ctx.origin.ri && rc.ci === ctx.origin.ci) throw new Error('存在循环引用');
+    return evalCellAt(rc.ri, rc.ci, ctx);
+  }
+  function evalCellAt(ri, ci, ctx) {
+    if (ri < 0 || ri >= ctx.rows.length || ci < 0 || ci >= ctx.columns.length) throw new Error('引用的单元格超出范围');
+    ctx.visits++;
+    if (ctx.visits > ctx.maxVisits) throw new Error('公式计算量超限');
+    const key = ri + ':' + ci;
+    if (ctx.cache.has(key)) return ctx.cache.get(key);
+    if (ctx.visiting.has(key)) throw new Error('存在循环引用');
+    const raw = cellRawAt(ctx.rows, ctx.columns, ri, ci);
+    if (raw === null) throw new Error('引用的单元格超出范围');
+    let res;
+    if (String(raw).charAt(0) === '=') {
+      if (ctx.depth > 50) throw new Error('循环引用或公式嵌套过深');
+      ctx.visiting.add(key);
+      ctx.depth++;
+      try { res = evaluateFormulaInner(String(raw), ctx); }
+      finally { ctx.depth--; ctx.visiting.delete(key); }
+    } else {
+      res = valueOfCell(String(raw));
+    }
+    ctx.cache.set(key, res);
+    return res;
+  }
+  function evalRange(fromRef, toRef, ctx) {
+    const a = parseCellRef(fromRef), b = parseCellRef(toRef);
+    if (!a || !b) throw new Error('区域引用格式错误');
+    const r1 = Math.min(a.ri, b.ri), r2 = Math.max(a.ri, b.ri);
+    const c1 = Math.min(a.ci, b.ci), c2 = Math.max(a.ci, b.ci);
+    if ((r2 - r1 + 1) * (c2 - c1 + 1) > ctx.maxVisits) throw new Error('公式引用区域过大');
+    const out = [];
+    for (let ri = r1; ri <= r2; ri++) for (let ci = c1; ci <= c2; ci++) out.push(evalCellAt(ri, ci, ctx));
+    return out;
+  }
+  function evalBinaryNode(node, ctx) {
+    const a = evalFormulaNode(node.left, ctx);
+    const b = evalFormulaNode(node.right, ctx);
+    switch (node.op) {
+      case '=': case '<>': case '<': case '>': case '<=': case '>=':
+        return applyCompare(comparableVal(a), comparableVal(b), node.op);
+      case '+': return toNumVal(a) + toNumVal(b);
+      case '-': return toNumVal(a) - toNumVal(b);
+      case '*': return toNumVal(a) * toNumVal(b);
+      case '/': { const d = toNumVal(b); if (d === 0) throw new Error('除数不能为 0'); return toNumVal(a) / d; }
+      case '^': return Math.pow(toNumVal(a), toNumVal(b));
+      case '&': {
+        const s = toTextVal(a) + toTextVal(b);
+        if (s.length > ctx.maxTextLen) throw new Error('公式结果过长');
+        return s;
+      }
+    }
+    throw new Error('未知的运算符');
+  }
+  function evalCallNode(node, ctx) {
+    const name = node.name, args = node.args;
+    if (name === 'IF') {
+      if (args.length !== 3) throw new Error('IF 函数需要 3 个参数');
+      return isTruthyVal(evalFormulaNode(args[0], ctx)) ? evalFormulaNode(args[1], ctx) : evalFormulaNode(args[2], ctx);
+    }
+    if (name === 'AND') { if (!args.length) throw new Error('AND 至少需要 1 个参数'); for (const a of args) if (!isTruthyVal(evalFormulaNode(a, ctx))) return false; return true; }
+    if (name === 'OR') { if (!args.length) throw new Error('OR 至少需要 1 个参数'); for (const a of args) if (isTruthyVal(evalFormulaNode(a, ctx))) return true; return false; }
+    if (name === 'NOT') { if (args.length !== 1) throw new Error('NOT 函数需要 1 个参数'); return !isTruthyVal(evalFormulaNode(args[0], ctx)); }
+    if (name === 'ABS') { if (args.length !== 1) throw new Error('ABS 函数需要 1 个参数'); return Math.abs(toNumVal(evalFormulaNode(args[0], ctx))); }
+    if (name === 'ROUND') {
+      if (args.length < 1 || args.length > 2) throw new Error('ROUND 函数需要 1~2 个参数');
+      const digits = args.length === 2 ? toNumVal(evalFormulaNode(args[1], ctx)) : 0;
+      const p = Math.pow(10, Math.trunc(digits));
+      return Math.round(toNumVal(evalFormulaNode(args[0], ctx)) * p) / p;
+    }
+    if (name === 'SUM') {
+      let s = 0;
+      for (const a of args) {
+        const v = evalFormulaNode(a, ctx);
+        if (Array.isArray(v)) { for (const x of v) if (typeof x === 'number') s += x; }
+        else s += toNumVal(v);
+      }
+      return s;
+    }
+    if (name === 'AVERAGE') {
+      const nums = [];
+      for (const a of args) {
+        const v = evalFormulaNode(a, ctx);
+        if (Array.isArray(v)) { for (const x of v) if (typeof x === 'number') nums.push(x); }
+        else if (!(v && v.empty)) nums.push(toNumVal(v));
+      }
+      if (!nums.length) throw new Error('AVERAGE 没有可用的数字');
+      return nums.reduce((s2, x) => s2 + x, 0) / nums.length;
+    }
+    if (name === 'COUNT') {
+      let n = 0;
+      for (const a of args) {
+        const v = evalFormulaNode(a, ctx);
+        if (Array.isArray(v)) { for (const x of v) if (typeof x === 'number') n++; }
+        else if (typeof v === 'number') n++;
+      }
+      return n;
+    }
+    if (name === 'MAX' || name === 'MIN') {
+      const nums = [];
+      for (const a of args) {
+        const v = evalFormulaNode(a, ctx);
+        if (Array.isArray(v)) { for (const x of v) if (typeof x === 'number') nums.push(x); }
+        else if (!(v && v.empty)) nums.push(toNumVal(v));
+      }
+      if (!nums.length) throw new Error(name + ' 没有可用的数字');
+      return name === 'MAX' ? Math.max.apply(null, nums) : Math.min.apply(null, nums);
+    }
+    if (name === 'CONCAT') {
+      let s = '';
+      for (const a of args) {
+        const v = evalFormulaNode(a, ctx);
+        if (Array.isArray(v)) {
+          for (const x of v) {
+            s += toTextVal(x);
+            if (s.length > ctx.maxTextLen) throw new Error('公式结果过长');
+          }
+        } else {
+          s += toTextVal(v);
+          if (s.length > ctx.maxTextLen) throw new Error('公式结果过长');
+        }
+      }
+      return s;
+    }
+    if (name === 'LEN') {
+      if (args.length !== 1) throw new Error('LEN 函数需要 1 个参数');
+      return toTextVal(evalFormulaNode(args[0], ctx)).length;
+    }
+    if (name === 'TRIM') {
+      if (args.length !== 1) throw new Error('TRIM 函数需要 1 个参数');
+      return toTextVal(evalFormulaNode(args[0], ctx)).trim();
+    }
+    if (name === 'UPPER' || name === 'LOWER') {
+      if (args.length !== 1) throw new Error(name + ' 函数需要 1 个参数');
+      const s = toTextVal(evalFormulaNode(args[0], ctx));
+      return name === 'UPPER' ? s.toUpperCase() : s.toLowerCase();
+    }
+    throw new Error('不支持的函数「' + name + '」（支持 IF/AND/OR/NOT/SUM/AVERAGE/MAX/MIN/COUNT/CONCAT/ABS/ROUND/LEN/TRIM/UPPER/LOWER）');
+  }
+  function evaluateFormulaInner(formula, ctx) {
+    const src = String(formula).replace(/^=/, '').trim();
+    if (!src) throw new Error('公式为空');
+    const ast = parseFormulaExpr(src);
+    return evalFormulaNode(ast, ctx);
+  }
+  function evaluateFormula(formula, rows, columns, ri, ci) {
+    const ctx = {
+      rows,
+      columns,
+      origin: { ri, ci },
+      depth: 0,
+      visits: 0,
+      maxVisits: 2000,
+      maxTextLen: 10000,
+      cache: new Map(),
+      visiting: new Set(),
+    };
+    return evaluateFormulaInner(formula, ctx);
+  }
+  function formatFormulaResult(v) {
+    if (v && v.empty) return '';
+    if (Array.isArray(v)) throw new Error('公式结果不能是单元格区域');
+    if (typeof v === 'number') {
+      if (!isFinite(v)) throw new Error('计算结果不是有效数字');
+      return String(parseFloat(v.toPrecision(12)));
+    }
+    if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+    return String(v);
+  }
+  // ====== 公式栏（显示/编辑选中单元格内容） ======
+  function getSelectedRaw() {
+    if (!selectedCell || selectedCell.row < 0 || selectedCell.col < 0) return '';
+    const col = columns[selectedCell.col];
+    if (!col) return '';
+    const rw = rowAtReal(selectedCell.row);
+    const v = rw ? rw[col.field] : null;
+    return v == null ? '' : String(v);
+  }
+  function updateFormulaBar() {
+    const refEl = document.getElementById('fxRef');
+    const inputEl = document.getElementById('fxInput');
+    if (!refEl || !inputEl) return;
+    if (selectedCell && selectedCell.col >= 0 && selectedCell.row >= 0) refEl.textContent = colLetter(selectedCell.col) + (selectedCell.row + 1);
+    else if (selectedCell && selectedCell.col >= 0) refEl.textContent = colLetter(selectedCell.col) + ' 列';
+    else refEl.textContent = '—';
+    if (document.activeElement === inputEl) return;
+    inputEl.value = getSelectedRaw();
+  }
+  function applyCellValue(ri, ci, newVal) {
+    const row = rowAtReal(ri);
+    if (!row) return false;
+    const field = columns[ci].field;
+    const oldVal = row[field];
+    if (newVal !== String(oldVal || '')) {
+      undoStack.push({ type:'cell', ri, ci, field, oldVal, newVal });
+      redoStack.length = 0;
+      row[field] = newVal;
+      row._dirty = true;
+      // 本地即时更新“修改时间/修改人”（后端日志在轮询/保存时同步）
+      docLogs.push({ time: new Date().toISOString(), user: currentUser ? (currentUser.displayName || currentUser.username || '') : '', action: 'cell-update', details: { row: ri + 1, column: ci + 1, columnName: columns[ci] ? columns[ci].name : '', oldValue: String(oldVal == null ? '' : oldVal), newValue: String(newVal == null ? '' : newVal) } });
+      hasUnsaved = true;
+      broadcastCellUpdate(ri, ci, field, newVal);
+      saveCellToBackend(ri, ci, newVal, String(oldVal == null ? '' : oldVal));
+      scheduleRowStatusRefresh();
+      updateSaveStatus('unsaved');
+      return true;
+    }
+    return false;
+  }
+  function commitFormulaBar() {
+    const inputEl = document.getElementById('fxInput');
+    if (!inputEl) return;
+    if (!selectedCell || selectedCell.row < 0 || selectedCell.col < 0) { inputEl.blur(); return; }
+    if (!hasPerm('cell-edit')) { window.showToast('只读模式：您没有编辑单元格的权限', 'warning'); updateFormulaBar(); inputEl.blur(); return; }
+    const ri = selectedCell.row, ci = selectedCell.col;
+    const field = columns[ci].field;
+    if ((docLockedCols || []).includes(field)) { window.showToast('该列已被锁定，无法编辑', 'warning'); updateFormulaBar(); inputEl.blur(); return; }
+    applyCellValue(ri, ci, inputEl.value.trim());
+    renderEditor();
+    inputEl.blur();
+  }
+  window.fxKeydown = function(e) {
+    if (e.key === 'Enter') { e.preventDefault(); commitFormulaBar(); }
+    else if (e.key === 'Escape') { e.preventDefault(); const el = document.getElementById('fxInput'); if (el) { updateFormulaBar(); el.blur(); } }
+  };
+  window.fxBlur = function() {
+    const inputEl = document.getElementById('fxInput');
+    if (!inputEl || !selectedCell || selectedCell.row < 0 || selectedCell.col < 0) return;
+    const ri = selectedCell.row, ci = selectedCell.col;
+    const field = columns[ci].field;
+    const newVal = inputEl.value.trim();
+    const rw = rowAtReal(ri);
+    const oldVal = rw && rw[field] != null ? String(rw[field]) : '';
+    if (newVal !== oldVal) {
+      if (!hasPerm('cell-edit')) { window.showToast('只读模式：您没有编辑单元格的权限', 'warning'); renderEditor(); return; }
+      if ((docLockedCols || []).includes(field)) { window.showToast('该列已被锁定，无法编辑', 'warning'); renderEditor(); return; }
+      applyCellValue(ri, ci, newVal);
+      renderEditor();
+    }
+  };
+
+  function renderEditor() {
+    const el = document.getElementById('tableScroll');
+    const fi = factoryFilterInfo();
+    let html = (fi.active ? `<div class="fact-filter-bar">🏭 当前仅显示本厂别 <b>${escHtml(fi.factory)}</b> 的行（共 ${rows.length}/${docRowTotal || rows.length} 行，其他厂别已隐藏）</div>` : '') + '<table class="edit-table"><thead><tr><th class="row-header">#</th>';
+    columns.forEach((col, ci) => {
+      const sel = selectedCell.col === ci && selectedCell.row === -1 ? ' selected' : '';
+      const locked = (docLockedCols || []).includes(col.field) || (fi.active && ci === 0);
+      const canLock = myRole === 'admin' || myRole === 'manager';
+      const actions = [];
+      // 锁按钮（仅超管/管理员可见；已锁定显示 🔒 关上的锁，未锁定显示 🔓 打开的锁）
+      if (canLock) {
+        actions.push(`<button class="hca-btn ${locked?'hca-locked':''}" title="${locked?'点击解锁该字段名':'点击锁定该字段名（锁定后任何人无法重命名）'}" onclick="event.stopPropagation();window.toggleFieldLock(${ci})">${locked?'🔒':'🔓'}</button>`);
+      }
+      if (hasPerm('col-add') && !(fi.active && ci === 0)) actions.push(`<button class="hca-btn hca-add" onclick="event.stopPropagation();window.editorInsertColAt(${ci})" title="右侧添加列">+</button>`);
+      if (hasPerm('col-delete') && !(fi.active && ci === 0)) actions.push(`<button class="hca-btn hca-del" onclick="event.stopPropagation();window.editorDeleteCol(${ci})" title="删除此列">−</button>`);
+      html += `<th class="col-header${sel}" data-ci="${ci}" title="${escHtml(col.name||'')}" onclick="window.selectCol(${ci})" ondblclick="window.startEditFieldName(${ci})">
+        <div class="th-content"><span class="col-letter">${colLetter(ci)}</span><span class="col-name">${locked?'🔒 ':''}${escHtml(col.name)}</span><span class="header-cell-actions">${actions.join('')}</span></div>
+      </th>`;
+    });
+    // 修改时间 / 修改人 两个正常字段名（与导入表格字段同一行，只读，显示最新一条修改）
+    html += `<th class="col-header" style="min-width:90px;background:#fffbe6"><div class="th-content"><span class="col-letter">${colLetter(columns.length)}</span><span class="col-name">修改时间</span></div></th>`;
+    html += `<th class="col-header" style="min-width:90px;background:#fffbe6"><div class="th-content"><span class="col-letter">${colLetter(columns.length+1)}</span><span class="col-name">修改人</span></div></th>`;
+    html += '</tr></thead><tbody>';
+    rows.forEach((row, di) => {
+      const ri = realIndexAt(di);
+      if (fi.active && String(row[fi.field] ?? '').trim() !== fi.factory) return;
+      const overdue = !!(rowStatusMap[ri] && rowStatusMap[ri].isRed);
+      html += `<tr${overdue ? ' class="row-overdue"' : ''} title="${overdue ? '周期已到，需处理' : ''}">
+        <td class="row-num">
+          <span${overdue ? ' style="color:#ff4d4f;font-weight:700"' : ''}>${ri+1}</span>
+          <div class="row-actions">
+            <button class="row-btn" title="上方插入" onclick="event.stopPropagation();window.editorInsertRowAt(${ri})">↑</button>
+            <button class="row-btn del" title="删除" onclick="event.stopPropagation();window.editorDeleteRow(${ri})">×</button>
+          </div>
+        </td>`;
+      columns.forEach((col, ci) => {
+        const val = row[col.field] != null ? String(row[col.field]) : '';
+        const sel = selectedCell.row === ri && selectedCell.col === ci ? ' selected' : '';
+        const editing = editCell && editCell.row === ri && editCell.col === ci ? ' editing' : '';
+        // 锁定列：灰色背景 + 只读样式，禁止编辑（非超管不可改厂别列）
+        const lockedCol = (docLockedCols || []).includes(col.field) || (fi.active && ci === 0);
+        const lockedStyle = lockedCol ? 'background:#f5f5f5;color:#999;cursor:not-allowed;' : '';
+        // 公式：以 = 开头的单元格按类 Excel 公式计算后展示结果
+        const isFormula = val.charAt(0) === '=';
+        let displayVal = val, formulaTip = '';
+        if (isFormula) {
+          try {
+            displayVal = formatFormulaResult(evaluateFormula(val, rows, columns, di, ci));
+          } catch (err) {
+            displayVal = '#错误';
+            formulaTip = (err && err.message) ? err.message : '公式错误';
+          }
+        }
+        const cellCls = (sel + editing + (isFormula ? ' cell-formula' : '')).trim();
+        const cellTitle = formulaTip
+          ? formulaTip.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')
+          : (isFormula ? val.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;') : '');
+        html += `<td class="${cellCls}" data-ri="${ri}" data-ci="${ci}" style="${lockedStyle}" title="${cellTitle}" onclick="window.selectCell(${ri},${ci})" ondblclick="window.startCellEdit(${ri},${ci})">
+          ${editing && !lockedCol ? `<input value="${val.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" onblur="window.finishCellEdit()" onkeydown="window.cellKeydown(event,${ri},${ci})">` : `<div class="cell-text" style="padding:2px 0${lockedCol?';cursor:not-allowed':''}${overdue?';color:#ff4d4f;font-weight:600':''}">${displayVal.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')||'&nbsp;'}</div>`}</td>`;
+      });
+      // 修改时间 / 修改人（只读单元格，显示该行最新一条修改记录）
+      const rowLogs = (docLogs || []).filter(l => l.action === 'cell-update' && l.details && l.details.row === ri + 1);
+      const latestLog = rowLogs.length > 0 ? rowLogs[rowLogs.length - 1] : null;
+      const logTime = latestLog ? (() => { const t = new Date(latestLog.time); return (t.getMonth()+1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2,'0') + ':' + String(t.getMinutes()).padStart(2,'0'); })() : '';
+      const logUser = latestLog ? (latestLog.user || '') : '';
+      html += `<td style="background:#fffbe6;min-width:90px;padding:8px 24px 8px 8px;font-size:12px;color:var(--text-muted)">${escHtml(logTime || '')}</td>`;
+      html += `<td style="background:#fffbe6;min-width:90px;padding:8px 24px 8px 8px;font-size:12px;color:var(--text-secondary)">${escHtml(logUser || '')}</td>`;
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    el.innerHTML = html;
+    updateEditStats();
+    const det = document.getElementById('editDetectInfo');
+    if (det) {
+      const parts = [];
+      if (detectFactoryCol()) parts.push('首列=厂别');
+      if (detectPeriodCol()) parts.push('末列=周期');
+      det.textContent = parts.length ? '📋 已自动识别：' + parts.join('、') : '📋 未识别到厂别/周期列';
+      det.title = parts.length ? '已按此规则运行：厂别列用于行级可见性与定向推送；周期列用于自动推送与超期红字' : '表格首列/末列未识别为厂别/周期，如需启用请将厂别放第一列、周期(如 1d/1w/1m)放最后一列';
+    }
+    updateSaveStatus(hasUnsaved ? 'unsaved' : 'saved');
+    if (editCell) { const inp = el.querySelector('td.editing input'); if (inp) { inp.focus(); inp.select(); } }
+    updateFormulaBar();
+  }
+
+  function updateEditStats() {
+    const fii = factoryFilterInfo();
+    const shown = fii.active ? rows.filter(r => String(r[fii.field] ?? '').trim() === fii.factory).length : rows.length;
+    const total = docRowTotal || rows.length;
+    document.getElementById('editStats').textContent = fii.active ? `共 ${shown}/${total} 行 × ${columns.length} 列（仅本厂别 ${fii.factory}）` : `共 ${rows.length} 行 × ${columns.length} 列`;
+  }
+
+  function updateSaveStatus(status) {
+    const indicator = document.getElementById('saveIndicator');
+    const dot = document.getElementById('saveDot');
+    const text = document.getElementById('saveText');
+    const lastSave = document.getElementById('editLastSave');
+    
+    if (!indicator) return;
+    
+    indicator.className = 'save-indicator ' + status;
+    dot.className = 'status-dot dot-' + (status === 'unsaved' ? 'unsaved' : 'saved');
+    text.textContent = status === 'saving' ? '保存中...' : (status === 'unsaved' ? '未保存 ⚠' : '已保存 ✓');
+    lastSave.textContent = status === 'saved' ? '最后保存: ' + new Date().toLocaleTimeString() : (lastSave.textContent || '最后保存: —');
+  }
+
+  window.selectCell = function(ri, ci) {
+    // 正在编辑该格时单击：保持编辑状态不退出（便于点击定位光标/取消全选）
+    if (editCell && editCell.row === ri && editCell.col === ci) return;
+    if (editCell) window.finishCellEdit();
+    selectedCell = { row:ri, col:ci };
+    renderEditor();
+  };
+  window.selectCol = function(ci) {
+    if (editCell) window.finishCellEdit();
+    selectedCell = { row:-1, col:ci };
+    renderEditor();
+  };
+
+  window.startCellEdit = function(ri, ci) {
+    // 权限检查：无 cell-edit 权限禁止编辑（只读）
+    if (!hasPerm('cell-edit')) {
+      window.showToast('只读模式：您没有编辑单元格的权限', 'warning');
+      return;
+    }
+    // 厂别列：非超管不可修改（防止把行改到其他厂别）
+    const fii = factoryFilterInfo();
+    if (fii.active && ci === 0 && !isSuperUser()) {
+      window.showToast('厂别列不可修改', 'warning');
+      return;
+    }
+    // 整列锁定检查：锁定的列内容也不能编辑
+    if (columns[ci] && (docLockedCols || []).includes(columns[ci].field)) {
+      window.showToast(`字段「${columns[ci].name}」已被锁定，无法编辑内容`, 'warning');
+      return;
+    }
+    editCell = { row:ri, col:ci };
+    selectedCell = { row:ri, col:ci };
+    renderEditor();
+  };
+
+  /**
+   * 【关键修复】完成单元格编辑时：
+   * 1. 更新内存数据
+   * 2. 标记为未保存
+   * 3. 广播给其他用户（WebSocket）
+   */
+  window.finishCellEdit = function() {
+    if (!editCell) return;
+    // 兜底权限检查：若权限被撤销则放弃本次编辑
+    if (!hasPerm('cell-edit')) {
+      editCell = null;
+      renderEditor();
+      return;
+    }
+    const input = document.querySelector('td.editing input');
+    const newVal = input ? input.value.trim() : '';
+    const ri = editCell.row, ci = editCell.col;
+    const changed = applyCellValue(ri, ci, newVal);
+    editCell = null;
+    if (changed) renderEditor();
+    else { const td = document.querySelector('td.editing'); if (td) { td.classList.remove('editing'); } }
+    // 编辑期间被推迟的结构重载，提交后补一次
+    if (pendingReload) { pendingReload = false; scheduleReloadDoc(); }
+  };
+
+  window.cellKeydown = function(e, ri, ci) {
+    // 回车/Tab：提交当前编辑，仅移动选中到下一格（不进入编辑、不全选内容）
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      window.finishCellEdit();
+      const cDi = displayIndexOf(ri);
+      const nextDi = rows.length ? Math.min(cDi + 1, rows.length - 1) : 0;
+      const nr = rows.length ? realIndexAt(nextDi) : ri;
+      selectedCell = { row: nr, col: ci };
+      editCell = null;
+      renderEditor();
+      return;
+    }
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      window.finishCellEdit();
+      const nc = ci + (e.shiftKey ? -1 : 1);
+      if (nc >= 0 && nc < columns.length) {
+        selectedCell = { row: ri, col: nc };
+        editCell = null;
+        renderEditor();
+      }
+      return;
+    }
+    if (e.key === 'Escape') { e.preventDefault(); editCell=null; renderEditor(); }
+  };
+
+  function broadcastCellUpdate(ri, ci, field, newVal) {
+    if (socket?.connected) {
+      broadcastOp({ type:'cellUpdate', row:ri, col:ci, field, value:newVal });
+    }
+  }
+
+  // ====== 行列操作 ======
+  // 新增行：在选中行的下方插入（未选中行时追加到末尾）
+  window.editorInsertRow = function() {
+    if (!hasPerm('row-add')) { window.showToast('权限不足：没有添加行的权限', 'warning'); return; }
+    let at = rowReal.length ? rowReal[rowReal.length - 1] + 1 : 0;
+    // 选中了具体单元格/行时，在选中行的下方插入
+    if (selectedCell && selectedCell.row >= 0) {
+      at = selectedCell.row + 1;
+    }
+    window.editorInsertRowAt(at);
+  };
+  window.editorInsertRowAt = function(at) {
+    if (!hasPerm('row-add')) { window.showToast('权限不足：没有添加行的权限', 'warning'); return; }
+    const newRow = {}; columns.forEach(c=>newRow[c.field]='');
+    // 厂别过滤场景：新行自动填当前用户厂别，保证插入后立即可见
+    const fii = factoryFilterInfo();
+    if (fii.active && fii.field) newRow[fii.field] = fii.factory;
+    newRow._dirty = true; newRow._isNew = true;
+    const insDi = displayIndexOf(at);
+    const insPos = insDi >= 0 ? insDi : rows.length;
+    rows.splice(insPos, 0, newRow);
+    rowReal.splice(insPos, 0, at);
+    shiftDocLogs('rowAdd', at);
+    hasUnsaved = true;
+    undoStack.push({ type:'rowAdd', at });
+    redoStack.length = 0;
+    if (socket?.connected) broadcastOp({ type:'rowAdd', at });
+    // 同步到后端（计入操作日志）
+    saveOpToBackend({ type:'row-add', payload:{ index: at } });
+    setTimeout(() => fetchRowStatus(), 400);
+    renderEditor();
+    updateSaveStatus('unsaved');
+    setTimeout(() => {
+      // 厂别列锁定场景：自动进入首个可编辑列编辑
+      const f2 = factoryFilterInfo();
+      const ci = (f2.active && columns.length > 1) ? 1 : 0;
+      window.startCellEdit(at, ci);
+    }, 50);
+  };
+  window.editorDeleteRow = function(ri) {
+    if (!hasPerm('row-delete')) { window.showToast('权限不足：没有删除行的权限', 'warning'); return; }
+    if (rows.length<=1) { window.showToast('至少保留一行', 'warning'); return; }
+    if (!confirm(`确定删除第${ri+1}行？`)) return;
+    const delDi = displayIndexOf(ri);
+    const removed = rows.splice(delDi >= 0 ? delDi : ri, 1)[0];
+    if (delDi >= 0) rowReal.splice(delDi, 1);
+    shiftDocLogs('rowDel', ri);
+    hasUnsaved = true;
+    undoStack.push({ type:'rowDel', ri, removed });
+    redoStack.length = 0;
+    if (socket?.connected) broadcastOp({ type:'rowDel', ri });
+    // 同步到后端（计入操作日志）
+    saveOpToBackend({ type:'row-delete', payload:{ rowIndex: ri } });
+    setTimeout(() => fetchRowStatus(), 400);
+    renderEditor();
+    updateSaveStatus('unsaved');
+  };
+
+  window.editorInsertColAt = function(at) {
+    if (!hasPerm('col-add')) { window.showToast('权限不足：没有添加列的权限', 'warning'); return; }
+    const ci = at + 1;
+    const field = 'col_'+Date.now();
+    const name = prompt('请输入新列名:', `新字段${columns.length+1}`);
+    if (!name) return;
+    columns.splice(ci, 0, { name:name.trim(), field, type:'text', width:120 });
+    rows.forEach(r=>{ r[field]=''; r._dirty=true; });
+    hasUnsaved = true;
+    undoStack.push({ type:'colAdd', ci, field, name:name.trim() });
+    redoStack.length = 0;
+    if (socket?.connected) broadcastOp({ type:'colAdd', ci, field, name:name.trim() });
+    // 同步到后端（计入操作日志）
+    saveOpToBackend({ type:'col-add', payload:{ colIndex: ci, name: name.trim() } });
+    renderEditor();
+    updateSaveStatus('unsaved');
+    window.showToast(`已在第${at+1}列右侧添加「${name.trim()}」`, 'success');
+  };
+
+  // 行结构变化后，同步本地 docLogs 中 cell-update 日志的行号（保证“修改时间/修改人”对应正确行）
+  function shiftDocLogs(opType, atOrRi) {
+    docLogs = (docLogs || []).filter(l => {
+      const r = l && l.details && typeof l.details.row === 'number' ? l.details.row : null;
+      if (r === null) return true;
+      if (opType === 'rowAdd') { if (r > atOrRi) l.details.row = r + 1; return true; }
+      // rowDel
+      if (r === atOrRi + 1) return false;
+      if (r > atOrRi + 1) l.details.row = r - 1;
+      return true;
+    });
+  }
+
+  // 通用操作保存到后端（行列增删等，计入操作日志）
+  function saveOpToBackend(operation) {
+    if (!currentDocId) return;
+    fetch('/api/documents/' + currentDocId + '/data', {
+      method: 'PATCH',
+      headers: Object.assign(
+        { 'Content-Type': 'application/json' },
+        currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {}
+      ),
+      body: JSON.stringify({ operation })
+    }).catch(() => {});
+  }
+
+  window.editorDeleteCol = function(ci) {
+    if (!hasPerm('col-delete')) { window.showToast('权限不足：没有删除列的权限', 'warning'); return; }
+    if (columns.length <= 1) { window.showToast('至少保留一列', 'warning'); return; }
+    if (!confirm(`确定删除列「${columns[ci].name}」？`)) return;
+    const removed = columns.splice(ci, 1)[0];
+    rows.forEach(r => delete r[removed.field]);
+    hasUnsaved = true;
+    undoStack.push({ type:'colDel', ci, removed });
+    redoStack.length = 0;
+    if (socket?.connected) broadcastOp({ type:'colDel', ci, field:removed.field });
+    renderEditor();
+    updateSaveStatus('unsaved');
+    window.showToast(`已删除列「${removed.name}」`, 'success');
+  };
+
+  // 新增列：在选中列的右边插入（未选中列时追加到末尾）
+  window.editorInsertCol = function() {
+    if (!hasPerm('col-add')) { window.showToast('权限不足：没有添加列的权限', 'warning'); return; }
+    let at = columns.length - 1;
+    // 选中了列头或单元格时，在选中列的右边插入
+    if (selectedCell && selectedCell.col >= 0) {
+      at = selectedCell.col;
+    }
+    window.editorInsertColAt(at);
+  };
+
+  window.editorUndo = function() {
+    if (undoStack.length===0) return;
+    const op = undoStack.pop();
+    redoStack.push(op);
+    if (op.type==='cell') { const rw=rowAtReal(op.ri); if (rw) rw[op.field] = op.oldVal; }
+    else if (op.type==='rowAdd') { const uDi=displayIndexOf(op.at); if (uDi>=0) { rows.splice(uDi,1); rowReal.splice(uDi,1); } shiftDocLogs('rowDel', op.at); }
+    else if (op.type==='rowDel') { const uDi=firstDisplayIndexAfter(op.ri); rows.splice(uDi,0,op.removed); rowReal.splice(uDi,0,op.ri); shiftDocLogs('rowAdd', op.ri); }
+    else if (op.type==='colAdd') { const f=columns.pop(); rows.forEach(r=>delete r[f.field]); }
+    else if (op.type==='colDel') { columns.splice(op.ci,0,op.removed); rows.forEach(r=>r[op.removed.field]=''); }
+    hasUnsaved = true;
+    renderEditor();
+    updateSaveStatus('unsaved');
+  };
+  window.editorRedo = function() {
+    if (redoStack.length===0) return;
+    const op = redoStack.pop();
+    undoStack.push(op);
+    if (op.type==='cell') { const rw=rowAtReal(op.ri); if (rw) rw[op.field] = op.newVal; }
+    else if (op.type==='rowAdd') { const rDi=firstDisplayIndexAfter(op.at); const nr2=columns.reduce((o,c)=>(o[c.field]='',o),{}); const fii2=factoryFilterInfo(); if (fii2.active && fii2.field) nr2[fii2.field]=fii2.factory; rows.splice(rDi,0,nr2); rowReal.splice(rDi,0,op.at); shiftDocLogs('rowAdd', op.at); }
+    else if (op.type==='rowDel') { const rDi=displayIndexOf(op.ri); if (rDi>=0) { rows.splice(rDi,1); rowReal.splice(rDi,1); } shiftDocLogs('rowDel', op.ri); }
+    else if (op.type==='colAdd') { const f='col_'+Date.now(); columns.push({name:op.name||'新字段',field:f,type:'text'}); rows.forEach(r=>r[f]=''); }
+    else if (op.type==='colDel') { const f=columns[op.ci].field; columns.splice(op.ci,1); rows.forEach(r=>delete r[f]); }
+    hasUnsaved = true;
+    renderEditor();
+    updateSaveStatus('unsaved');
+  };
+
+  // Excel格式化功能已移除
+  window.editorToggleBold = function() { window.showToast('格式化功能已移除，专注数据编辑','info'); };
+  window.editorToggleItalic = function() { window.showToast('格式化功能已移除，专注数据编辑','info'); };
+  window.editorToggleUnderline = function() { window.showToast('格式化功能已移除，专注数据编辑','info'); };
+  window.editorSetFontSize = function(sz) { if(sz)window.showToast('字号调整已移除，专注数据编辑','info'); };
+
+  /**
+   * 【关键修复】强制保存函数 - 保存到后端数据库
+   */
+  window.editorForceSave = function() {
+    if (!currentDocId) { window.showToast('没有打开的文档', 'warning'); return; }
+    if (columns.length === 0) { window.showToast('无数据可保存', 'warning'); return; }
+    
+    // 保存到后端数据库（以数据库为准，不写本地缓存）
+    updateSaveStatus('saving');
+    saveDocToBackend(currentDocId);
+    
+    // 第2步：更新文档列表中的元信息
+    const docIdx = docList.findIndex(d => d.id === currentDocId);
+    if (docIdx >= 0) {
+      docList[docIdx].updatedAt = new Date().toISOString();
+      docList[docIdx].rowCount = rows.length;
+      docList[docIdx].colCount = columns.length;
+    }
+    
+    // 更新UI状态（保存结果以 saveDocToBackend 的 Promise 为准）
+    hasUnsaved = false;
+    setTimeout(() => {
+      updateSaveStatus('saved');
+      document.getElementById('editLastSave').textContent = '最后保存: ' + new Date().toLocaleTimeString();
+      window.showToast(`✅ 已保存到数据库 (${rows.length}行×${columns.length}列)`, 'success');
+    }, 300);
+  };
+
+  // 导出 XLSX（带 token 下载，文件含「操作日志」工作表 + 表格内日志列）
+  window.exportDocFile = function() {
+    if (!currentDocId) { window.showToast('请先打开文档', 'warning'); return; }
+    window.showToast('正在导出...', 'info');
+    fetch('/api/documents/' + currentDocId + '/export?format=xlsx', {
+      headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {},
+    })
+      .then(r => {
+        if (!r.ok) return r.json().then(d => { throw new Error(d.error || '导出失败'); });
+        return r.blob();
+      })
+      .then(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = (document.getElementById('headerTitle').textContent || '文档') + '.xlsx';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        window.showToast('已导出 XLSX（含操作日志）', 'success');
+      })
+      .catch(err => window.showToast('导出失败: ' + err.message, 'warning'));
+  };
+  // 兼容旧调用
+  window.editorExportCSV = window.exportDocFile;
+  window.editorExportXlsx = window.exportDocFile;
+
+  // ====== 操作日志（修改历史）======
+  window.openDocLogs = function() {
+    if (!currentDocId) { window.showToast('请先打开文档', 'warning'); return; }
+    const overlay = document.createElement('div'); overlay.className='modal-overlay';
+    overlay.innerHTML = `<div class="modal" style="width:720px;max-height:85vh;display:flex;flex-direction:column">
+      <div class="modal-header">
+        <span class="modal-title">📜 操作日志（最近100条）</span>
+        <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button>
+      </div>
+      <div style="padding:14px 22px;overflow:auto;flex:1" id="docLogsBody">
+        <div style="text-align:center;color:var(--text-muted);padding:30px">加载中...</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="this.closest('.modal-overlay').remove()">关闭</button>
+      </div></div>`;
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+
+    fetch('/api/documents/' + currentDocId + '/logs?limit=100',
+      { headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {} })
+      .then(r => r.json())
+      .then(data => {
+        const body = document.getElementById('docLogsBody');
+        if (!data.logs || data.logs.length === 0) {
+          body.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:30px">暂无操作记录</div>';
+          return;
+        }
+        body.innerHTML = data.logs.map(l => {
+          // 格式化时间
+          const t = new Date(l.time);
+          const timeStr = t.toLocaleString('zh-CN', { hour12: false });
+          // 变更内容摘要
+          let changeDesc = '';
+          if (l.action === 'cell-update' && l.details) {
+            const d = l.details;
+            const colName = d.columnName || ('第' + d.column + '列');
+            changeDesc = `第${d.row}行「${colName}」: ${d.oldValue === '' ? '(空)' : d.oldValue} → ${d.newValue === '' ? '(空)' : d.newValue}`;
+          } else if (l.details && l.details.payload) {
+            changeDesc = JSON.stringify(l.details.payload);
+          }
+          const color = l.action === 'cell-update' ? 'var(--primary)' : 'var(--warning)';
+          return `<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px">
+            <span style="color:var(--text-muted);width:150px;flex-shrink:0">${timeStr}</span>
+            <span style="font-weight:600;width:100px;flex-shrink:0">${escHtml(l.user)}</span>
+            <span style="color:${color};width:80px;flex-shrink:0">${l.actionLabel}</span>
+            <span style="color:var(--text-secondary);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(changeDesc)}">${escHtml(changeDesc) || '—'}</span>
+          </div>`;
+        }).join('');
+      })
+      .catch(() => {
+        document.getElementById('docLogsBody').innerHTML = '<div style="text-align:center;color:var(--danger);padding:30px">加载日志失败</div>';
+      });
+  };
+
+  // 字段管理（需 field-rename 权限；超管可锁定字段名）
+  window.startEditFieldName = function(ci) {
+    if (!hasPerm('field-rename')) return;
+    const fii = factoryFilterInfo();
+    if (fii.active && ci === 0 && !isSuperUser()) { window.showToast('厂别列不可重命名', 'warning'); return; }
+    const locked = (docLockedCols || []).includes(columns[ci].field);
+    if (locked) { window.showToast('该字段已被锁定，无法重命名', 'warning'); return; }
+    const n = prompt('修改字段名：', columns[ci].name);
+    if (n && n.trim()) {
+      columns[ci].name = n.trim();
+      if (socket?.connected) broadcastOp({ type:'fieldRename', ci, name:columns[ci].name });
+      hasUnsaved=true; renderEditor(); updateSaveStatus('unsaved');
+      // 同步到后端（计入操作日志）
+      fetch('/api/documents/' + currentDocId + '/data', {
+        method: 'PATCH',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {}),
+        body: JSON.stringify({ operation: { type: 'field-rename', payload: { colIndex: ci, name: columns[ci].name } } })
+      }).catch(() => {});
+    }
+  };
+
+  window.openFieldManager = function() {
+    if (!hasPerm('field-rename')) return;
+    const overlay = document.createElement('div'); overlay.className='modal-overlay';
+    overlay.innerHTML = `<div class="modal" style="width:640px"><div class="modal-header"><span class="modal-title">🔧 字段管理</span><button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+      <div class="modal-body"><div class="field-list">${columns.map((c,i)=>{
+        const locked = (docLockedCols || []).includes(c.field);
+        return `<div class="field-item"><span class="field-idx">第${i+1}列</span>
+          <input class="form-input" value="${escHtml(c.name)}" ${locked?'disabled title="已锁定"':''} onchange="window.fieldNameChange(${i},this.value)">
+          ${locked?'<span title="已锁定">🔒</span>':''}
+          <div class="field-actions">
+            <button class="field-btn" ${i===0?'disabled':''} onclick="window.moveField(${i},-1)">◀</button>
+            <button class="field-btn" ${i===columns.length-1?'disabled':''} onclick="window.moveField(${i},1)">▶</button>
+            <button class="field-btn del" ${columns.length<=1?'disabled':''} onclick="window.removeField(${i})">🗑️</button>
+          </div></div>`;
+      }).join('')}</div>
+        <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="window.addField()">➕ 新增字段</button>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:8px">🔒 锁定字段名请直接在表格表头的锁按钮上操作（仅超管/管理员可见）</div>
+      </div>
+      <div class="modal-footer"><button class="btn" onclick="this.closest('.modal-overlay').remove()">取消</button><button class="btn btn-primary" onclick="window.saveFieldChanges()">保存变更</button></div></div>`;
+    overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
+    document.body.appendChild(overlay);
+  };
+  // 超管/管理员锁定/解锁字段名（表头锁按钮）
+  window.toggleFieldLock = function(ci) {
+    if (myRole !== 'admin' && myRole !== 'manager') { window.showToast('仅超管/管理员可以锁定字段', 'warning'); return; }
+    const field = columns[ci].field;
+    const locked = (docLockedCols || []).includes(field);
+    fetch('/api/documents/' + currentDocId + '/data', {
+      method: 'PATCH',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {}),
+      body: JSON.stringify({ operation: { type: 'col-lock', payload: { colIndex: ci, locked: !locked } } })
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.error) throw new Error(data.error);
+        // 更新本地锁定状态
+        if (!Array.isArray(docLockedCols)) docLockedCols = [];
+        if (!locked) { if (!docLockedCols.includes(field)) docLockedCols.push(field); }
+        else { docLockedCols = docLockedCols.filter(f => f !== field); }
+        window.showToast(locked ? '已解锁该字段' : '已锁定该字段名（任何人无法重命名）', 'success');
+        renderEditor();
+      })
+      .catch(err => window.showToast('操作失败: ' + err.message, 'warning'));
+  };
+  window.fieldNameChange = function(ci, v) { if(v.trim()) columns[ci].name = v.trim(); };
+  window.moveField = function(ci, dir) { const t = columns[ci]; columns.splice(ci,1); columns.splice(ci+dir,0,t); window.openFieldManager(); };
+  window.removeField = function(ci) { if (columns.length<=1) return; const f=columns[ci].field; columns.splice(ci,1); rows.forEach(r=>delete r[f]); window.openFieldManager(); };
+  window.addField = function() { const f='col_'+Date.now(); columns.push({name:'新字段'+(columns.length+1),field:f,type:'text',width:120}); rows.forEach(r=>r[f]=''); window.openFieldManager(); };
+  window.saveFieldChanges = function() { document.querySelector('.modal-overlay')?.remove(); hasUnsaved=true; renderEditor(); updateSaveStatus('unsaved'); window.showToast('字段变更已应用（点击保存按钮持久化）','success'); };
+
+  // ====== 文件导入（需 import 权限）======
+  document.getElementById('importFileInput').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!hasPerm('import')) { window.showToast('权限不足：没有导入文件的权限', 'warning'); e.target.value=''; return; }
+    processImport(file); e.target.value='';
+  });
+
+  function processImport(file) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (!['csv','tsv','xlsx','xls'].includes(ext)) { window.showToast('不支持的文件格式', 'warning'); return; }
+    window.showToast(`正在解析 ${file.name}...`,'info');
+
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('title', file.name.replace(/\.[^.]+$/, ''));
+    fetch('/api/documents/import', {
+      method: 'POST',
+      headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {},
+      body: fd,
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (!data.success) throw new Error(data.message || '导入失败');
+      window.showToast(data.message, 'success');
+      fetchDocList();
+      // 自动打开并加载
+      fetch('/api/documents/' + data.documentId,
+        { headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {} })
+        .then(r => r.json())
+        .then(doc => {
+          if (doc && doc.data) {
+            columns = doc.data.columns || [];
+            rows = doc.data.rows || [];
+            currentDocId = data.documentId;
+            currentView = 'editor';
+            document.getElementById('contentArea').style.display = 'none';
+            document.getElementById('rolePanel').classList.remove('active');
+            document.getElementById('editorView').classList.add('active');
+            // 导入后以后端数据库为准（不写本地缓存）
+            renderEditor();
+            refreshUI();
+            updateStorageInfo('刚导入');
+            updateSaveStatus('saved');
+          }
+        });
+    })
+    .catch(err => {
+      window.showToast('后端不可用，使用本地解析...', 'info');
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          let raw = [];
+          if (ext==='csv'||ext==='tsv') raw = parseCSV(e.target.result, ext==='csv' ? ',' : '\t');
+          else { const wb = XLSX.read(new Uint8Array(e.target.result),{type:'array'}); raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}); }
+          applyImportData(raw, file.name);
+        } catch(err2) { window.showToast('解析失败: '+err2.message,'warning'); }
+      };
+      if (ext==='csv'||ext==='tsv') reader.readAsText(file); else reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function parseCSV(text, delimiter) {
+    if (text.charCodeAt(0)===0xFEFF) text=text.slice(1);
+    const result=[]; let row=[],cur='',inQ=false;
+    for (let i=0;i<text.length;i++) {
+      const ch=text[i],nx=text[i+1];
+      if (ch==='"'){if(inQ&&nx==='"'){cur+='"';i++;}else inQ=!inQ;}
+      else if(ch===delimiter&&!inQ){row.push(cur);cur='';}
+      else if((ch==='\n'||ch==='\r')&&!inQ){if(ch==='\r'&&nx==='\n')i++;row.push(cur);cur='';result.push(row);row=[];}
+      else cur+=ch;
+    }
+    if(cur!==''||row.length>0){row.push(cur);result.push(row);}
+    while(result.length>0&&result[result.length-1].every(v=>v===''))result.pop();
+    return result;
+  }
+
+  function applyImportData(data, fileName) {
+    if (!data||data.length===0){window.showToast('文件为空','warning');return;}
+    data = data.filter(r => r.some(v => v!==''&&v!=null));
+    if (data.length===0){window.showToast('文件为空','warning');return;}
+    const headerRow = data[0].map((v,i) => String(v||'新字段'+(i+1)));
+    columns = headerRow.map((name,i) => ({ name, field:'col_'+i, type:'text', width:Math.max(100,Math.min(200,name.length*16)) }));
+    rows = [];
+    for (let i=1;i<data.length;i++) {
+      const row={};
+      columns.forEach((c,ci)=>{ row[c.field]=data[i]&&data[i][ci]!=null?String(data[i][ci]):''; });
+      rows.push(row);
+    }
+    const docId = 'd'+Date.now();
+    docList.unshift({ id:docId, title:fileName?fileName.replace(/\.[^.]+$/,''):'导入的文档', docType:'spreadsheet', createdAt:new Date().toISOString(), updatedAt:new Date().toISOString(), owner:'我', rowCount:rows.length, colCount:columns.length });
+    currentDocId = docId;
+    currentView = 'editor';
+    renderDocList();
+    document.getElementById('contentArea').style.display = 'none';
+    document.getElementById('rolePanel').classList.remove('active');
+    document.getElementById('editorView').classList.add('active');
+    renderEditor();
+    refreshUI();
+    updateStorageInfo('刚导入(本地)');
+    updateSaveStatus('saved');
+    window.showToast(`✅ 成功导入 ${rows.length}行×${columns.length}列`,'success');
+  }
+
+  window.refreshData = function() { fetchDocList(); window.showToast('已刷新', 'info'); };
+  window.showUserMenu = function() { window.showToast('用户菜单功能开发中', 'info'); };
+  window.closeLoginModal = function() { const m = document.getElementById('loginModal'); if (m) m.remove(); };
+
+  // ====== 拖拽上传 ======
+  let dragCount = 0;
+  window.addEventListener('dragenter',e=>{e.preventDefault();if(e.dataTransfer&&Array.from(e.dataTransfer.types).includes('Files')){dragCount++;document.getElementById('dropZone').classList.add('active');}});
+  window.addEventListener('dragover',e=>e.preventDefault());
+  window.addEventListener('dragleave',()=>{dragCount=Math.max(0,dragCount-1);if(dragCount===0)document.getElementById('dropZone').classList.remove('active');});
+  window.addEventListener('drop',e=>{e.preventDefault();dragCount=0;document.getElementById('dropZone').classList.remove('active');const f=e.dataTransfer.files?.[0];if(f)processImport(f);});
+
+  // ====== 右键菜单 ======
+  document.addEventListener('contextmenu', function(e) {
+    const td = e.target.closest('td[data-ri]');
+    if (!td) return;
+    e.preventDefault();
+    const ri = parseInt(td.dataset.ri), ci = parseInt(td.dataset.ci);
+    selectedCell = { row:ri, col:ci };
+    renderEditor();
+    const menu = document.getElementById('ctxMenu');
+    const items = [
+      {label:'编辑单元格',icon:'✏️',shortcut:'双击',action:()=>window.startCellEdit(ri,ci)},
+      {divider:true},
+    ];
+    if (hasPerm('row-add')) {
+      items.push({label:'在上方插入行',icon:'↑',action:()=>window.editorInsertRowAt(ri)});
+      items.push({label:'在下方插入行',icon:'↓',action:()=>window.editorInsertRowAt(ri+1)});
+      items.push({divider:true});
+    }
+    if (hasPerm('field-rename')) {
+      items.push({label:'修改字段名',icon:'🔧',action:()=>window.startEditFieldName(ci)});
+    }
+    if (hasPerm('col-delete')) {
+      items.push({label:'删除此列',icon:'−',action:()=>window.editorDeleteCol(ci)});
+    }
+    if (hasPerm('row-delete')) {
+      items.push({label:'删除当前行',icon:'🗑️',danger:true,action:()=>window.editorDeleteRow(ri)});
+    }
+    if (items.length <= 2) {
+      items.push({divider:true});
+      items.push({label:'无可用操作（当前权限受限）',icon:'🔒',action:()=>{}});
+    }
+    let actionIdx = 0;
+    const actionMap = {};
+    menu.innerHTML = items.map(item => {
+      if (item.divider) return '<div class="ctx-divider"></div>';
+      const idx = actionIdx++;
+      actionMap[idx] = item.action;
+      return `<div class="ctx-item${item.danger?' danger':''}" data-action="${idx}"><span class="ctx-icon">${item.icon}</span>${item.label}<span class="ctx-shortcut">${item.shortcut||''}</span></div>`;
+    }).join('');
+    menu.querySelectorAll('.ctx-item').forEach(el => {
+      el.addEventListener('click', function() {
+        const fn = actionMap[parseInt(this.dataset.action)];
+        if (fn) fn();
+        menu.style.display = 'none';
+      });
+    });
+    menu.style.display='block';
+    menu.style.left = Math.min(e.clientX, window.innerWidth-180) + 'px';
+    menu.style.top = Math.min(e.clientY, window.innerHeight-200) + 'px';
+  });
+  document.addEventListener('click', () => document.getElementById('ctxMenu').style.display='none');
+
+  // ====== 登录弹窗 ======
+  // 尝试从 localStorage 恢复会话，有 token 则自动登录跳过弹窗
+  const savedToken = localStorage.getItem('collabdocs_token');
+  if (savedToken) {
+    document.__jwt = savedToken;
+    fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + savedToken } })
+      .then(r => r.json())
+      .then(data => {
+        if (data.user) {
+          currentUser = data.user;
+          myRole = data.user.role || 'viewer';
+          myPermissions = {};
+          updateUserDisplay();
+          joinUserRoom();
+          loadRoles().then(() => updateRoleUI());
+          fetchDocList();
+          console.log('[CollabDocs] 已从本地恢复会话:', currentUser.displayName);
+        } else {
+          showLoginModal();
+        }
+      })
+      .catch(() => showLoginModal());
+  } else {
+    setTimeout(showLoginModal, 300);
+  }
+
+  function showLoginModal(isSwitch) {
+    const overlay = document.createElement('div'); overlay.className='modal-overlay'; overlay.id='loginModal';
+    overlay.innerHTML = `<div class="modal"><div class="modal-header"><span class="modal-title">${isSwitch ? '切换账号' : 'CollabDocs Enterprise v5.1'}</span><button class="modal-close" onclick="window.closeLoginModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#8c8c8c">✕</button></div>
+      <div class="modal-body">
+        <div class="login-tabs" style="display:flex;margin-bottom:18px;border-bottom:2px solid var(--border)">
+          <div class="login-tab active" id="tabLogin" style="flex:1;padding:10px;text-align:center;cursor:pointer;font-weight:500;color:var(--primary);border-bottom:2px solid var(--primary);margin-bottom:-2px">登录</div>
+          <div class="login-tab" id="tabRegister" style="flex:1;padding:10px;text-align:center;cursor:pointer;font-weight:500;color:var(--text-muted)">注册</div>
+        </div>
+        <div id="loginForm">
+          <div class="form-group"><input class="form-input" id="loginUser" placeholder="用户名 / 工卡号" autocomplete="username"></div>
+          <div class="form-group"><input class="form-input" id="loginPassword" placeholder="密码" type="password" autocomplete="current-password"></div>
+          <button class="btn btn-primary" id="loginBtn" style="width:100%;padding:10px">${isSwitch ? '确认切换' : '登录'}</button>
+          ${isSwitch ? '<p style="font-size:11px;color:var(--text-muted);margin-top:10px">切换账号需重新验证目标账号的用户名和密码</p>' : '<p style="font-size:11px;color:var(--text-muted);margin-top:10px">默认账号: admin / admin123</p>'}
+        </div>
+        <div id="registerForm" style="display:none">
+          <div class="form-group"><input class="form-input" id="regUsername" placeholder="用户名（任意字符，不可重复）" autocomplete="off"></div>
+          <div class="form-group">
+            <input class="form-input" id="regPassword" placeholder="密码（6-64位，任意字符）" type="password" autocomplete="new-password">
+            <div id="regPwdHint" style="font-size:11px;color:var(--text-muted);margin-top:4px">密码无格式要求，6 位以上即可</div>
+          </div>
+          <div class="form-group"><input class="form-input" id="regEmployeeId" placeholder="工卡号（选填，自动生成）"></div>
+          <div class="form-group"><input class="form-input" id="regDepartment" placeholder="厂别（选填）"></div>
+          <button class="btn btn-primary" id="registerBtn" style="width:100%;padding:10px">注册并登录</button>
+        </div>
+      </div></div>`;
+    // 点击遮罩不关闭，仅右上角 ✕ 可关闭
+    document.body.appendChild(overlay);
+
+    // 切换账号模式：隐藏注册 tab
+    if (isSwitch) {
+      const tabReg = document.getElementById('tabRegister');
+      if (tabReg) tabReg.style.display = 'none';
+      const loginTab = document.getElementById('tabLogin');
+      if (loginTab) { loginTab.style.flex = ''; loginTab.style.borderBottomColor = 'var(--primary)'; }
+    }
+
+    const loginBtn = document.getElementById('loginBtn');
+    const registerBtn = document.getElementById('registerBtn');
+    const tabLogin = document.getElementById('tabLogin');
+    const tabRegister = document.getElementById('tabRegister');
+    const regPwdInput = document.getElementById('regPassword');
+    if (loginBtn) loginBtn.addEventListener('click', window.doLogin);
+    if (registerBtn) registerBtn.addEventListener('click', window.doRegister);
+    if (tabLogin) tabLogin.addEventListener('click', function() { window.switchLoginTab(this, 'login'); });
+    if (tabRegister) tabRegister.addEventListener('click', function() { window.switchLoginTab(this, 'register'); });
+    // 实时校验提示（仅密码长度）
+    if (regPwdInput) regPwdInput.addEventListener('input', function() {
+      const v = this.value;
+      const hint = document.getElementById('regPwdHint');
+      if (!v) { hint.textContent = '密码无格式要求，6 位以上即可'; hint.style.color = 'var(--text-muted)'; }
+      else if (v.length < 6 || v.length > 64) { hint.textContent = '❌ 密码长度需 6-64 位（当前 ' + v.length + ' 位）'; hint.style.color = 'var(--danger)'; }
+      else { hint.textContent = '✅ 密码长度符合要求（无格式限制）'; hint.style.color = 'var(--success)'; }
+    });
+  }
+
+  window.switchLoginTab = function(el, tab) {
+    document.querySelectorAll('.login-tab').forEach(t => { t.classList.remove('active'); t.style.color='var(--text-muted)'; t.style.borderBottomColor='transparent'; });
+    el.classList.add('active'); el.style.color='var(--primary)'; el.style.borderBottomColor='var(--primary)';
+    document.getElementById('loginForm').style.display = tab==='login'?'':'none';
+    document.getElementById('registerForm').style.display = tab==='register'?'':'none';
+  };
+
+  window.doLogin = function() {
+    const username = document.getElementById('loginUser').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    if (!username||!password) { window.showToast('请填写用户名和密码','warning'); return; }
+    fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})})
+      .then(r=>r.json().then(d=>({ok:r.ok,data:d})))
+      .then(({ok,data})=>{
+        if (!ok) throw new Error(data.error);
+        // 已登录状态下提交 = 切换账号（复用 applyAccountSwitch，会先关闭当前编辑会话）
+        if (currentUser && document.__jwt) {
+          document.getElementById('loginModal')?.remove();
+          applyAccountSwitch(data);
+          window.showToast('切换成功, 当前账号: ' + data.user.displayName, 'success');
+          return;
+        }
+        // 首次登录
+        resetNotificationState();
+        currentUser = data.user;
+        document.__jwt = data.token;
+        localStorage.setItem('collabdocs_token', data.token);
+        document.getElementById('loginModal')?.remove();
+        updateUserDisplay();
+        joinUserRoom();
+        refreshTaskNotifs();
+        myRole = data.user.role || 'viewer';
+        myPermissions = {};
+        loadRoles().then(() => updateRoleUI());
+        fetchDocList();
+        window.showToast('登录成功, '+currentUser.displayName, 'success');
+        if (currentUser.mustChangePassword) window.openChangePassword(true);
+      }).catch(err=>{ window.showToast('登录失败: '+err.message,'warning')});
+  };
+
+  window.doRegister = function() {
+    const username=document.getElementById('regUsername').value.trim();
+    const password=document.getElementById('regPassword').value;
+    const employeeId=document.getElementById('regEmployeeId').value.trim();
+    const department=document.getElementById('regDepartment').value.trim();
+    if (!username||!password){window.showToast('请填写用户名和密码','warning');return;}
+    if (password.length<6||password.length>64){window.showToast('密码长度需为6-64位','warning');return;}
+    fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password,displayName:username,employeeId,department})})
+      .then(r=>r.json().then(d=>({ok:r.ok,data:d})))
+      .then(({ok,data})=>{
+        if (!ok) throw new Error(data.error);
+        // 注册成功直接登录（后端已返回 token）
+        currentUser = data.user;
+        document.__jwt = data.token;
+        localStorage.setItem('collabdocs_token', data.token);
+        document.getElementById('loginModal')?.remove();
+        updateUserDisplay();
+        joinUserRoom();
+        myRole = data.user.role || 'viewer';
+        myPermissions = {};
+        loadRoles().then(() => updateRoleUI());
+        fetchDocList();
+        window.showToast('注册成功并已登录, '+currentUser.displayName, 'success');
+      }).catch(err=>window.showToast('注册失败: '+err.message,'warning'));
+  };
+
+  // 用户切换下拉
+  window.toggleUserDropdown = function() {
+    const dd = document.getElementById('userDropdown');
+    dd.style.display = dd.style.display === 'none' ? '' : 'none';
+    // 更新当前账号显示
+    const cur = document.getElementById('dropdownCurrentUser');
+    if (cur && currentUser) cur.textContent = '当前账号: ' + (currentUser.displayName || currentUser.username) + (currentUser.department ? ' ｜ 厂别 ' + currentUser.department : '');
+  };
+
+  // 切换账号：必须重新输入用户名和密码验证（不允许一键切换）
+  window.switchAccount = function() {
+    document.getElementById('userDropdown').style.display = 'none';
+    window.showToast('请输入目标账号的用户名和密码', 'info');
+    showLoginModal(true);
+  };
+
+  function resetNotificationState() {
+    taskNotifications = [];
+    taskUnread = 0;
+    updateTaskBadge();
+    document.getElementById('notifModal')?.remove();
+  }
+
+  window.openChangePassword = function(forced) {
+    document.getElementById('userDropdown').style.display = 'none';
+    document.getElementById('changePwdModal')?.remove();
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.id = 'changePwdModal';
+    overlay.innerHTML = `<div class="modal" style="width:420px">
+      <div class="modal-header">
+        <span class="modal-title">🔑 ${forced ? '首次登录请修改初始密码' : '修改密码'}</span>
+        ${forced ? '' : '<button class="modal-close" onclick="this.closest(\'.modal-overlay\').remove()">✕</button>'}
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">当前密码</label>
+          <input class="form-input" id="cpCurrent" type="password" placeholder="请输入当前密码">
+        </div>
+        <div class="form-group">
+          <label class="form-label">新密码（6-64位）</label>
+          <input class="form-input" id="cpNew" type="password" placeholder="请输入新密码">
+        </div>
+        <div class="form-group">
+          <label class="form-label">确认新密码</label>
+          <input class="form-input" id="cpConfirm" type="password" placeholder="请再次输入新密码">
+        </div>
+      </div>
+      <div class="modal-footer">
+        ${forced ? '' : '<button class="btn" onclick="this.closest(\'.modal-overlay\').remove()">取消</button>'}
+        <button class="btn btn-primary" onclick="window.submitChangePassword()">确认修改</button>
+      </div>
+    </div>`;
+    if (!forced) overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+    setTimeout(() => document.getElementById('cpCurrent')?.focus(), 50);
+  };
+
+  window.submitChangePassword = function() {
+    const currentPassword = document.getElementById('cpCurrent')?.value || '';
+    const newPassword = document.getElementById('cpNew')?.value || '';
+    const confirmPassword = document.getElementById('cpConfirm')?.value || '';
+    if (!currentPassword || !newPassword) { window.showToast('请填写当前密码和新密码', 'warning'); return; }
+    if (newPassword.length < 6 || newPassword.length > 64) { window.showToast('新密码长度需为 6-64 位', 'warning'); return; }
+    if (newPassword !== confirmPassword) { window.showToast('两次输入的新密码不一致', 'warning'); return; }
+    fetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {}),
+      body: JSON.stringify({ currentPassword, newPassword }),
+    })
+      .then(r => r.json().then(d => ({ ok: r.ok, data: d })))
+      .then(({ ok, data }) => {
+        if (!ok) throw new Error(data.error || '修改失败');
+        document.__jwt = data.token;
+        localStorage.setItem('collabdocs_token', data.token);
+        currentUser = data.user;
+        joinUserRoom();
+        document.getElementById('changePwdModal')?.remove();
+        window.showToast('密码已更新', 'success');
+      })
+      .catch(err => window.showToast('修改失败: ' + err.message, 'warning'));
+  };
+
+  // 内部：登录验证通过后执行切换（由登录弹窗的 doLogin 逻辑复用）
+  function applyAccountSwitch(data) {
+    leaveDocRoom();
+    leaveUserRoom();
+    closeEditorSession();
+    resetNotificationState();
+    myPermissions = {};
+    myRole = data.user.role || 'viewer';
+    currentUser = data.user;
+    document.__jwt = data.token;
+    localStorage.setItem('collabdocs_token', data.token);
+    updateUserDisplay();
+    joinUserRoom();
+    refreshTaskNotifs();
+    loadRoles().then(() => updateRoleUI());
+    fetchDocList();
+    document.getElementById('userDropdown').style.display = 'none';
+    window.showToast('已切换为 ' + currentUser.displayName, 'success');
+    if (currentUser.mustChangePassword) window.openChangePassword(true);
+  }
+
+  // 关闭编辑会话并清空编辑状态（切换账号/退出登录时调用）
+  function closeEditorSession() {
+    currentDocId = null;
+    columns = [];
+    rows = [];
+    editCell = null;
+    selectedCell = { row:-1, col:-1 };
+    undoStack.length = 0; redoStack.length = 0;
+    hasUnsaved = false;
+    stopDocPolling();
+    document.getElementById('editorView').classList.remove('active');
+    document.getElementById('rolePanel').classList.remove('active');
+    document.getElementById('contentArea').style.display = '';
+    currentView = 'home';
+  }
+
+  // 退出登录
+  window.doLogout = function() {
+    leaveDocRoom();
+    leaveUserRoom();
+    resetNotificationState();
+    currentUser = null;
+    document.__jwt = '';
+    localStorage.removeItem('collabdocs_token');
+    myRole = 'viewer';
+    myPermissions = {};
+    document.getElementById('userDropdown').style.display = 'none';
+    closeEditorSession();
+    updateUserDisplay();
+    updateRoleUI();
+    columns = [];
+    rows = [];
+    docList = [];
+    renderDocList();
+    window.showToast('已退出登录', 'info');
+    // 显示登录弹窗
+    showLoginModal();
+  };
+
+  // 点击其他地方关闭下拉
+  document.addEventListener('click', function(e) {
+    const dd = document.getElementById('userDropdown');
+    const menu = document.getElementById('userMenu');
+    if (dd && dd.style.display !== 'none' && !menu.contains(e.target)) {
+      dd.style.display = 'none';
+    }
+  });
+
+  function updateUserDisplay() {
+    if (!currentUser) return;
+    const name = currentUser.displayName||currentUser.username||'用户';
+    document.getElementById('sidebarUserName').textContent = name;
+    document.getElementById('headerUserName').textContent = name;
+  }
+
+  // ====== 角色管理（超级管理员）======
+  function loadRoles() {
+    return fetch('/api/roles', { headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {} })
+      .then(r => r.json())
+      .then(data => { roleList = data.roles || []; return roleList; })
+      .catch(() => { roleList = []; return []; });
+  }
+
+  function renderRoleManager() {
+    const container = document.getElementById('roleManagerContent');
+    loadRoles().then(roles => {
+      if (roles.length === 0) {
+        container.innerHTML = `<div style="padding:40px;text-align:center;color:var(--text-muted)">无法加载角色列表（需要超级管理员权限）</div>`;
+        return;
+      }
+      const groups = {};
+      Object.keys(PERM_CATALOG).forEach(k => {
+        const g = PERM_CATALOG[k].group;
+        if (!groups[g]) groups[g] = [];
+        groups[g].push(k);
+      });
+
+      container.innerHTML = `
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:14px">
+        系统角色不可修改/删除；自定义角色可完全定制权限。权限按「模块」分组独立开关。
+      </div>
+      ${roles.map(role => `
+      <div class="table-container" style="margin-bottom:16px;padding:16px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="width:10px;height:10px;border-radius:50%;background:${role.color}"></span>
+            <b style="font-size:15px">${escHtml(role.label)}</b>
+            <span style="font-size:12px;color:var(--text-muted)">${escHtml(role.name)}</span>
+            ${role.isSystem ? '<span style="font-size:11px;background:#f0f0f0;padding:2px 8px;border-radius:10px;color:var(--text-muted)">系统内置</span>' : ''}
+          </div>
+          ${role.isSystem ? '' : `
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-sm" onclick="window.createRoleModal('${role.name}')">✏️ 编辑</button>
+            <button class="btn btn-sm btn-danger" onclick="window.deleteRole('${role.name}')">🗑️ 删除</button>
+          </div>`}
+        </div>
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px">${role.description || ''}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">
+          ${Object.keys(groups).map(g => `
+            <div style="border:1px solid var(--border);border-radius:6px;padding:10px 12px">
+              <div style="font-size:12px;font-weight:600;color:var(--primary);margin-bottom:8px">${g}</div>
+              ${groups[g].map(k => {
+                const on = role.permissions && role.permissions[k];
+                // 明显的权限状态标记：绿色✓=有权限，灰色✗=无权限（系统角色只读）
+                const pillStyle = on
+                  ? 'background:#f6ffed;color:#389e0d;border:1px solid #b7eb8f;font-weight:600'
+                  : 'background:#f5f5f5;color:#bfbfbf;border:1px solid #d9d9d9';
+                const icon = on ? '✔' : '✘';
+                return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;font-size:13px">
+                  <span>${PERM_CATALOG[k].label}</span>
+                  ${role.isSystem
+                    ? `<span style="padding:2px 10px;border-radius:12px;font-size:12px;${pillStyle}">${icon} ${on?'有权限':'无权限'}</span>`
+                    : `<span class="perm-pill" data-role="${role.name}" data-perm="${k}" onclick="window.toggleRolePerm('${role.name}','${k}',${!on})" style="padding:2px 10px;border-radius:12px;font-size:12px;cursor:pointer;${pillStyle}">${icon} ${on?'有权限':'无权限'}</span>`}
+                </div>`;
+              }).join('')}
+            </div>`).join('')}
+        </div>
+      </div>`).join('')}`;
+    });
+  }
+
+  // 点击权限标记立即保存（自定义角色）
+  window.toggleRolePerm = function(roleName, permKey, checked) {
+    const role = roleList.find(r => r.name === roleName);
+    if (!role || role.isSystem) return;
+    role.permissions = role.permissions || {};
+    role.permissions[permKey] = checked;
+    // 立即更新界面上的标记
+    const pill = document.querySelector(`.perm-pill[data-role="${roleName}"][data-perm="${permKey}"]`);
+    if (pill) {
+      if (checked) {
+        pill.style.background = '#f6ffed'; pill.style.color = '#389e0d'; pill.style.border = '1px solid #b7eb8f'; pill.style.fontWeight = '600';
+        pill.textContent = '✔ 有权限';
+      } else {
+        pill.style.background = '#f5f5f5'; pill.style.color = '#bfbfbf'; pill.style.border = '1px solid #d9d9d9'; pill.style.fontWeight = '400';
+        pill.textContent = '✘ 无权限';
+      }
+    }
+    fetch('/api/roles/' + roleName, {
+      method: 'PUT',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {}),
+      body: JSON.stringify({ permissions: role.permissions, label: role.label, color: role.color, description: role.description }),
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.error) throw new Error(data.error);
+        window.showToast(`已更新「${role.label}」的「${PERM_CATALOG[permKey].label}」权限`, 'success');
+      })
+      .catch(err => { window.showToast('更新失败: ' + err.message, 'warning'); renderRoleManager(); });
+  };
+
+  // 新建/编辑角色弹窗
+  window.createRoleModal = function(roleName) {
+    const role = roleName ? roleList.find(r => r.name === roleName) : null;
+    const overlay = document.createElement('div'); overlay.className = 'modal-overlay';
+    const permGroups = {};
+    Object.keys(PERM_CATALOG).forEach(k => {
+      const g = PERM_CATALOG[k].group;
+      if (!permGroups[g]) permGroups[g] = [];
+      permGroups[g].push(k);
+    });
+    overlay.innerHTML = `<div class="modal" style="width:640px;max-height:90vh;overflow:auto">
+      <div class="modal-header">
+        <span class="modal-title">${role ? '编辑角色 ' + escHtml(role.label) : '新建自定义角色'}</span>
+        <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group" style="display:flex;gap:10px">
+          <div style="flex:1"><label class="form-label">角色名（字母数字下划线）</label><input class="form-input" id="roleName" value="${escHtml(role?role.name:'')}" ${role?'disabled':''} placeholder="如: data_operator"></div>
+          <div style="flex:1"><label class="form-label">显示名称</label><input class="form-input" id="roleLabel" value="${escHtml(role?role.label:'')}" placeholder="如: 数据录入员"></div>
+        </div>
+        <div class="form-group"><label class="form-label">描述</label><input class="form-input" id="roleDesc" value="${role?(role.description||''):''}" placeholder="角色职责说明"></div>
+        <div class="form-group"><label class="form-label">颜色</label><input type="color" id="roleColor" value="${role?role.color:'#722ed1'}" style="width:60px;height:34px;border:1px solid var(--border);border-radius:4px"></div>
+        <label class="form-label" style="margin-top:14px">权限模块（逐项开关）</label>
+        ${Object.keys(permGroups).map(g => `
+          <div style="border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin-bottom:10px">
+            <div style="font-size:12px;font-weight:600;color:var(--primary);margin-bottom:6px">${g}</div>
+            ${permGroups[g].map(k => {
+              const on = role && role.permissions && role.permissions[k];
+              return `<div style="display:flex;align-items:center;gap:8px;padding:2px 0;font-size:13px">
+                <input type="checkbox" class="perm-chk" data-perm="${k}" ${on?'checked':''}><span>${PERM_CATALOG[k].label}</span>
+              </div>`;
+            }).join('')}
+          </div>`).join('')}
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="this.closest('.modal-overlay').remove()">取消</button>
+        <button class="btn btn-primary" onclick="window.saveRoleModal(${role?'true':'false'}, '${role?role.name:''}')">保存角色</button>
+      </div></div>`;
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+  };
+
+  window.saveRoleModal = function(isEdit, roleName) {
+    const name = document.getElementById('roleName').value.trim();
+    const label = document.getElementById('roleLabel').value.trim() || name;
+    const desc = document.getElementById('roleDesc').value.trim();
+    const color = document.getElementById('roleColor').value;
+    const permissions = {};
+    document.querySelectorAll('.perm-chk').forEach(chk => { permissions[chk.dataset.perm] = chk.checked; });
+    if (!name) { window.showToast('请输入角色名', 'warning'); return; }
+
+    const url = isEdit ? '/api/roles/' + roleName : '/api/roles';
+    const method = isEdit ? 'PUT' : 'POST';
+    fetch(url, {
+      method,
+      headers: Object.assign({ 'Content-Type': 'application/json' }, currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {}),
+      body: JSON.stringify({ name, label, color, description: desc, permissions }),
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.error) throw new Error(data.error);
+        document.querySelector('.modal-overlay')?.remove();
+        window.showToast(data.message, 'success');
+        loadRoles().then(() => renderRoleManager());
+      })
+      .catch(err => window.showToast('保存失败: ' + err.message, 'warning'));
+  };
+
+  window.deleteRole = function(roleName) {
+    if (!confirm('确定删除角色 ' + roleName + '？')) return;
+    fetch('/api/roles/' + roleName, {
+      method: 'DELETE',
+      headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {},
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.error) throw new Error(data.error);
+        window.showToast(data.message, 'success');
+        renderRoleManager();
+      })
+      .catch(err => window.showToast('删除失败: ' + err.message, 'warning'));
+  };
+
+  // ====== 成员管理功能（后端驱动）======
+  // 当前管理成员的文档ID（无文档打开时为空）
+  let membersDocId = null;
+  let allMembers = [];       // 全部成员（用于搜索过滤）
+  let selectedMemberIds = []; // 多选
+  let memberSearchKw = '';
+
+  // 获取当前文档ID
+  function getMembersDocId() {
+    return currentDocId || membersDocId;
+  }
+
+  // 搜索过滤
+  window.filterMembers = function(kw) {
+    memberSearchKw = (kw || '').toLowerCase().trim();
+    renderMemberRows();
+  };
+
+  // 多选/取消
+  window.toggleMemberSelect = function(userId, checked) {
+    if (checked) {
+      if (!selectedMemberIds.includes(userId)) selectedMemberIds.push(userId);
+    } else {
+      selectedMemberIds = selectedMemberIds.filter(id => id !== userId);
+    }
+    updateMemberSelectUI();
+  };
+
+  function updateMemberSelectUI() {
+    const btn = document.getElementById('btnBatchPerm');
+    const cnt = document.getElementById('batchCount');
+    if (selectedMemberIds.length > 0) {
+      btn.style.display = '';
+      cnt.textContent = selectedMemberIds.length;
+    } else {
+      btn.style.display = 'none';
+    }
+  }
+
+  // 简洁行：姓名 | 工卡号 | 部门 | 角色标签 | 配置按钮 | 删除
+  function renderMemberPanel() {
+    const container = document.getElementById('memberList');
+    if (!container) return;
+
+    // 权限是文档级的，需要文档上下文
+    if (!getMembersDocId()) {
+      container.innerHTML = `<div style="padding:30px;text-align:center;color:var(--text-muted)">
+        <div style="font-size:36px;margin-bottom:10px">📄</div>
+        <div>请先打开一个文档，再为文档成员配置权限</div>
+        <button class="btn btn-primary" style="margin-top:14px" onclick="window.backToList()">返回文档列表</button>
+      </div>`;
+      document.getElementById('btnBatchPerm').style.display = 'none';
+      return;
+    }
+    document.getElementById('btnBatchPerm').style.display = 'none';
+
+    // 加载全部用户 + 该文档中的角色（导入的人员也会立即显示）
+    fetch('/api/users?docId=' + encodeURIComponent(getMembersDocId()),
+      { headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {} })
+      .then(r => r.json())
+      .then(data => {
+        allMembers = (data.users || []).map(u => ({
+          userId: u.id,
+          username: u.displayName || u.username,
+          loginName: u.username,
+          employeeId: u.employeeId || '',
+          department: u.department || '',
+          role: u.role || null,
+          roleLabel: u.roleLabel || (u.role ? u.role : '未分配'),
+          roleColor: u.roleColor || '#8c8c8c',
+        }));
+        selectedMemberIds = selectedMemberIds.filter(id => allMembers.some(m => m.userId === id));
+        renderMemberRows();
+      })
+      .catch(() => {
+        container.innerHTML = '<div style="padding:20px;text-align:center;color:var(--danger)">加载成员失败（需要 manage-members 权限）</div>';
+      });
+  }
+
+  // 渲染成员行（含搜索过滤）
+  function renderMemberRows() {
+    const container = document.getElementById('memberList');
+    const filtered = allMembers.filter(m => {
+      if (!memberSearchKw) return true;
+      return (m.username || '').toLowerCase().includes(memberSearchKw)
+        || (m.loginName || '').toLowerCase().includes(memberSearchKw)
+        || (m.employeeId || '').toLowerCase().includes(memberSearchKw);
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = `<div style="padding:30px;text-align:center;color:var(--text-muted)">
+        ${memberSearchKw ? '未找到匹配的人员（可按姓名 / 工卡号 / 用户名搜索）' : '暂无成员，可在下方添加'}
+      </div>`;
+      return;
+    }
+
+    container.innerHTML = filtered.map(m => {
+      const isMe = currentUser && m.userId === currentUser.id;
+      const color = m.roleColor || (m.role ? '#1890ff' : '#8c8c8c');
+      const checked = selectedMemberIds.includes(m.userId);
+      const roleBadge = m.role
+        ? `<span style="display:inline-block;font-size:11px;padding:1px 10px;border-radius:10px;color:#fff;background:${color}">${m.roleLabel || m.role}</span>`
+        : `<span style="display:inline-block;font-size:11px;padding:1px 10px;border-radius:10px;background:#f0f0f0;color:#8c8c8c">未分配</span>`;
+      return `
+      <div class="member-row ${checked?'selected':''}">
+        <input type="checkbox" class="member-checkbox" ${checked?'checked':''}
+               onclick="event.stopPropagation();window.toggleMemberSelect('${m.userId}', this.checked)">
+        <div class="member-cell" style="width:120px;font-weight:500">${escHtml(m.department || '—')}</div>
+        <div class="member-cell" style="width:160px">${escHtml(m.username)}${isMe?' <span style="font-size:10px;color:var(--primary)">(我)</span>':''}</div>
+        <div class="member-cell" style="width:120px;color:var(--text-secondary)">${escHtml(m.employeeId || '—')}</div>
+        <div class="member-cell" style="flex:1">${roleBadge}</div>
+        <button class="btn btn-sm" style="padding:4px 12px;font-size:12px;margin-right:6px;flex-shrink:0" onclick="event.stopPropagation();window.openMemberPermModal('${m.userId}')">⚙️ 配置</button>
+        ${(myRole === 'admin' || myRole === 'manager') ? `<button class="member-action-btn"
+                onclick="event.stopPropagation();window.deleteMember('${m.userId}')"
+                title="删除人员（含其所有数据）"
+                ${isMe ? 'disabled title="不能删除自己"' : ''}>🗑️</button>` : ''}
+      </div>`;
+    }).join('');
+    updateMemberSelectUI();
+  }
+
+  // ===== 单人权限配置弹窗 =====
+  window.openMemberPermModal = function(userId) {
+    if (myRole !== 'admin' && myRole !== 'manager') { window.showToast('权限不足', 'error'); return; }
+    const member = allMembers.find(m => m.userId === userId);
+    if (!member) return;
+    buildPermModal([member], false);
+  };
+
+  // ===== 批量权限配置弹窗 =====
+  window.openBatchPermModal = function() {
+    if (selectedMemberIds.length === 0) { window.showToast('请先勾选要配置的人员', 'warning'); return; }
+    if (myRole !== 'admin' && myRole !== 'manager') { window.showToast('权限不足', 'error'); return; }
+    const targets = allMembers.filter(m => selectedMemberIds.includes(m.userId));
+    buildPermModal(targets, true);
+  };
+
+  // 权限配置弹窗：支持单人/批量
+  function buildPermModal(targets, isBatch) {
+    const single = !isBatch && targets.length === 1;
+    const m = targets[0];
+    const overlay = document.createElement('div'); overlay.className = 'modal-overlay';
+    const names = targets.map(t => t.username).join('、');
+    const color = m.roleColor || '#1890ff';
+
+    const infoPanel = single ? `
+      <div class="form-group"><label class="form-label">厂别（S1 / S2 / W2 / W8 / W15）</label>
+        <select class="form-input" id="miDepartment" style="height:38px">
+          <option value="">— 请选择厂别 —</option>
+          ${FACTORIES.map(f => `<option value="${f}" ${m.department === f ? 'selected' : ''}>${f}</option>`).join('')}
+        </select></div>
+      <div class="form-group"><label class="form-label">姓名</label>
+        <input class="form-input" id="miName" value="${escHtml(m.username)}"></div>
+      <div class="form-group"><label class="form-label">工卡号（登录用户名/工卡号）</label>
+        <input class="form-input" id="miEmployeeId" value="${escHtml(m.employeeId || '')}"></div>
+      <div class="form-group"><label class="form-label">重置密码（留空则不修改）</label>
+        <input class="form-input" id="miPassword" type="text" placeholder="留空保持不变，需 6-64 位"></div>
+      <div style="font-size:11px;color:var(--text-muted);background:#fafafa;border:1px solid var(--border);border-radius:6px;padding:8px 10px">登录用户名: ${escHtml(m.loginName || '—')} · 当前厂别: ${escHtml(m.department || '—')}<br>修改工卡号后请使用新工卡号登录；若旧工卡号与登录用户名一致会自动同步。</div>
+    ` : '';
+
+    overlay.innerHTML = `<div class="modal" style="width:580px;max-height:92vh;display:flex;flex-direction:column">
+      <div class="modal-header">
+        <span class="modal-title">${isBatch ? `⚙️ 批量配置权限（${targets.length}人）` : '⚙️ 成员配置 — ' + escHtml(m.username)}</span>
+        <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button>
+      </div>
+      ${single ? `<div style="display:flex;border-bottom:1px solid var(--border);padding:0 16px;gap:4px">
+          <button class="perm-tab active" id="memberTabInfoBtn" onclick="window.switchMemberTab('info')">📝 个人信息</button>
+          <button class="perm-tab" id="memberTabRoleBtn" onclick="window.switchMemberTab('role')">🔑 分配权限</button>
+        </div>` : ''}
+      <div class="modal-body" style="overflow:auto">
+        <div id="memberTabInfo" ${single ? '' : 'style="display:none"'}>
+          ${single ? infoPanel : ''}
+        </div>
+        <div id="memberTabRole" ${single ? 'style="display:none"' : ''}>
+          <div style="background:var(--bg);border-radius:6px;padding:12px 14px;margin-bottom:16px;font-size:13px;color:var(--text-secondary)">
+            ${isBatch ? '📌 以下权限设置将同步应用到：' + escHtml(names) : '📌 ' + escHtml(names) + '（工卡号: ' + escHtml(m.employeeId || '—') + ' · 厂别: ' + escHtml(m.department || '—') + '）'}
+          </div>
+          <div class="form-group">
+            <label class="form-label">选择角色</label>
+            <select class="form-input" id="permModalRole" onchange="window.permModalRoleChanged()" style="height:38px">
+              ${roleList.map(r => `<option value="${r.name}" ${r.name===targets[0].role?'selected':''}>${r.isSystem?'':'🟣 '}${escHtml(r.label)}（${r.name}）</option>`).join('')}
+            </select>
+          </div>
+          <label class="form-label">权限明细（选择角色后自动匹配，可直接勾选微调）</label>
+          <div id="permModalPerms" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"></div>
+          <div id="permModalTip" style="font-size:11px;color:var(--warning);margin-top:10px"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="this.closest('.modal-overlay').remove()">取消</button>
+        ${single
+          ? `<button class="btn btn-primary" id="memberFooterSave" onclick="window.saveMemberInfo('${m.userId}')">💾 保存个人信息</button>`
+          : `<button class="btn btn-primary" onclick="window.savePermModal(${isBatch?'true':'false'}, '${targets.map(t=>t.userId).join(',')}')">✅ 保存配置</button>`}
+      </div></div>`;
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+
+    if (single) window._memberModalUser = m;
+    window._permModalPerms = targets[0].role
+      ? (roleList.find(r => r.name === targets[0].role)?.permissions || {})
+      : {};
+    renderPermModalPerms();
+  }
+
+  // 成员配置弹窗：页签切换
+  window.switchMemberTab = function(tab) {
+    const info = document.getElementById('memberTabInfo');
+    const role = document.getElementById('memberTabRole');
+    const infoBtn = document.getElementById('memberTabInfoBtn');
+    const roleBtn = document.getElementById('memberTabRoleBtn');
+    if (info) info.style.display = tab === 'info' ? '' : 'none';
+    if (role) role.style.display = tab === 'role' ? '' : 'none';
+    if (infoBtn) infoBtn.classList.toggle('active', tab === 'info');
+    if (roleBtn) roleBtn.classList.toggle('active', tab === 'role');
+    const btn = document.getElementById('memberFooterSave');
+    const m = window._memberModalUser;
+    if (btn && m) {
+      if (tab === 'role') {
+        btn.textContent = '✅ 保存配置';
+        btn.setAttribute('onclick', "window.savePermModal(false, '" + m.userId + "')");
+      } else {
+        btn.textContent = '💾 保存个人信息';
+        btn.setAttribute('onclick', "window.saveMemberInfo('" + m.userId + "')");
+      }
+    }
+  };
+
+  // 保存个人信息（厂别/姓名/工卡号/密码）
+  window.saveMemberInfo = function(userId) {
+    if (myRole !== 'admin' && myRole !== 'manager') { window.showToast('权限不足', 'error'); return; }
+    const department = document.getElementById('miDepartment').value.trim();
+    const displayName = document.getElementById('miName').value.trim();
+    const employeeId = document.getElementById('miEmployeeId').value.trim();
+    const password = document.getElementById('miPassword').value.trim();
+    if (!department) { window.showToast('请选择厂别', 'warning'); return; }
+    if (!displayName) { window.showToast('请输入姓名', 'warning'); return; }
+    if (!employeeId) { window.showToast('请输入工卡号', 'warning'); return; }
+    const body = { department, displayName, employeeId };
+    if (password) body.password = password;
+    fetch('/api/users/' + userId, {
+      method: 'PATCH',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, taskAuthHeaders()),
+      body: JSON.stringify(body),
+    })
+      .then(r => r.json())
+      .then(d => {
+        if (d.error) { window.showToast(d.error, 'warning'); return; }
+        window.showToast(d.message || '个人信息已更新', 'success');
+        document.querySelector('.modal-overlay')?.remove();
+        renderMemberPanel();
+      })
+      .catch(() => window.showToast('保存失败', 'error'));
+  };
+
+  // 渲染权限勾选列表
+  function renderPermModalPerms() {
+    const container = document.getElementById('permModalPerms');
+    if (!container) return;
+    const perms = window._permModalPerms || {};
+    container.innerHTML = Object.keys(PERM_CATALOG).map(k => `
+      <label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;cursor:pointer;${perms[k]?'background:#f6ffed;border-color:#b7eb8f':''}">
+        <input type="checkbox" class="perm-modal-chk" data-perm="${k}" ${perms[k]?'checked':''} onchange="window.permModalChkChanged()">
+        <span>${PERM_CATALOG[k].label}</span>
+      </label>`).join('');
+  }
+
+  // 勾选变更 → 匹配角色
+  window.permModalChkChanged = function() {
+    const perms = {};
+    document.querySelectorAll('.perm-modal-chk').forEach(chk => { perms[chk.dataset.perm] = chk.checked; });
+    window._permModalPerms = perms;
+    matchRoleToPerms();
+  };
+
+  // 选择角色 → 同步勾选
+  window.permModalRoleChanged = function() {
+    const roleName = document.getElementById('permModalRole').value;
+    const role = roleList.find(r => r.name === roleName);
+    window._permModalPerms = role ? (role.permissions || {}) : {};
+    renderPermModalPerms();
+    document.getElementById('permModalTip').textContent = '';
+  };
+
+  // 匹配与勾选组合一致的角色
+  function matchRoleToPerms() {
+    const perms = window._permModalPerms;
+    const matched = roleList.filter(r => {
+      const rp = r.permissions || {};
+      return Object.keys(PERM_CATALOG).every(k => !!rp[k] === !!perms[k]);
+    });
+    const tip = document.getElementById('permModalTip');
+    if (matched.length > 0) {
+      const sel = document.getElementById('permModalRole');
+      if (!matched.some(r => r.name === sel.value)) {
+        sel.value = matched[0].name;
+        tip.textContent = `✅ 当前组合与角色「${matched[0].label}」一致`;
+      } else {
+        tip.textContent = `✅ 当前组合与角色「${matched[0].label}」一致`;
+      }
+    } else {
+      tip.textContent = '⚠️ 当前权限组合不属于任何现有角色，保存时将自动创建新角色';
+    }
+  }
+
+  // 保存（单人/批量）
+  window.savePermModal = function(isBatch, userIdsCsv) {
+    const roleName = document.getElementById('permModalRole').value;
+    // 若勾选组合与所选角色不一致 → 自动创建新角色
+    const perms = window._permModalPerms || {};
+    const role = roleList.find(r => r.name === roleName);
+    const isMatch = role && Object.keys(PERM_CATALOG).every(k => !!role.permissions[k] === !!perms[k]);
+    if (!isMatch) {
+      const autoName = 'custom_' + Date.now().toString(36);
+      const targetName = isBatch ? '批量角色' : (document.querySelector('.modal-title')?.textContent.split('—')[1] || '').trim() || '自定义角色';
+      return fetch('/api/roles', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {}),
+        body: JSON.stringify({ name: autoName, label: targetName.slice(0,20) || '自定义角色', color: '#722ed1', description: '弹窗配置生成', permissions: perms }),
+      })
+        .then(r => r.json())
+        .then(data => {
+          if (data.error) throw new Error(data.error);
+          loadRoles().then(() => applyRoleToTargets(autoName, userIdsCsv, isBatch));
+        })
+        .catch(err => window.showToast('创建角色失败: ' + err.message, 'warning'));
+    }
+    applyRoleToTargets(roleName, userIdsCsv, isBatch);
+  };
+
+  function applyRoleToTargets(roleName, userIdsCsv, isBatch) {
+    const docId = getMembersDocId();
+    if (!docId) return;
+    const userIds = userIdsCsv.split(',').filter(Boolean);
+    const url = isBatch
+      ? '/api/documents/' + docId + '/members/batch'
+      : '/api/documents/' + docId + '/members';
+    const body = isBatch
+      ? JSON.stringify({ userIds, role: roleName })
+      : JSON.stringify({ userId: userIds[0], role: roleName });
+
+    fetch(url, {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {}),
+      body,
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.error) throw new Error(data.error);
+        document.querySelector('.modal-overlay')?.remove();
+        selectedMemberIds = [];
+        window.showToast(data.message, 'success');
+        renderMemberPanel();
+      })
+      .catch(err => { window.showToast('保存失败: ' + err.message, 'warning'); renderMemberPanel(); });
+  }
+
+  function generateRandomTempPassword() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+    const bytes = new Uint8Array(12);
+    window.crypto.getRandomValues(bytes);
+    let out = '';
+    for (let i = 0; i < bytes.length; i++) out += chars[bytes[i] % chars.length];
+    return out;
+  }
+
+  // 新增成员弹窗（字段统一：厂别 / 姓名 / 工卡号 / 角色 / 初始密码）
+  window.addMemberModal = function() {
+    if (!isSysManager()) { window.showToast('权限不足：仅超管/管理员可添加成员', 'error'); return; }
+    const overlay = document.createElement('div'); overlay.className = 'modal-overlay';
+    overlay.innerHTML = `<div class="modal" style="width:440px">
+      <div class="modal-header">
+        <span class="modal-title">➕ 新增成员</span>
+        <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">厂别（必选：S1 / S2 / W2 / W8 / W15）</label>
+          <select class="form-input" id="addMemberDepartment" style="height:38px">
+            <option value="">— 请选择厂别 —</option>
+            ${FACTORIES.map(f => `<option value="${f}">${f}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">姓名</label>
+          <input class="form-input" id="addMemberName" placeholder="如: 示例成员">
+        </div>
+        <div class="form-group">
+          <label class="form-label">工卡号</label>
+          <input class="form-input" id="addMemberEmployeeId" placeholder="如: E1001">
+        </div>
+        <div class="form-group">
+          <label class="form-label">角色</label>
+          <select class="form-input" id="addMemberRole" style="height:38px">
+            ${roleList.map(r => `<option value="${r.name}">${r.isSystem?'':'🟣 '}${escHtml(r.label)}（${escHtml(r.name)}）</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">初始密码（留空则自动生成随机密码）</label>
+          <input class="form-input" id="addMemberPassword" type="text" placeholder="6-64位，留空自动生成随机初始密码">
+        </div>
+        <div style="font-size:11px;color:var(--text-muted)">新建账号首次登录将提示修改初始密码</div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="this.closest('.modal-overlay').remove()">取消</button>
+        <button class="btn btn-primary" onclick="window.addMember()">✅ 添加</button>
+      </div></div>`;
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+    setTimeout(() => document.getElementById('addMemberName').focus(), 50);
+  };
+
+  window.addMember = function() {
+    if (!isSysManager()) { window.showToast('权限不足：仅超管/管理员可添加成员', 'error'); return; }
+    const department = document.getElementById('addMemberDepartment').value.trim();
+    const name = document.getElementById('addMemberName').value.trim();
+    const employeeId = document.getElementById('addMemberEmployeeId').value.trim();
+    const role = document.getElementById('addMemberRole').value;
+    const customPw = (document.getElementById('addMemberPassword')?.value || '').trim();
+    if (!department) { window.showToast('请选择厂别', 'warning'); return; }
+    if (!name) { window.showToast('请输入姓名', 'warning'); return; }
+    if (!employeeId) { window.showToast('请输入工卡号', 'warning'); return; }
+    if (customPw && (customPw.length < 6 || customPw.length > 64)) { window.showToast('密码长度需为 6-64 位', 'warning'); return; }
+    const initialPw = customPw || generateRandomTempPassword();
+    fetch('/api/auth/register', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {}),
+      body: JSON.stringify({ username: employeeId, password: initialPw, displayName: name, employeeId, department, mustChangePassword: true }),
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.error && data.error.includes('已存在')) {
+          window.showToast('该工卡号已存在，正在为其分配角色...', 'info');
+          return assignMemberRole(employeeId, role);
+        }
+        if (data.error) throw new Error(data.error);
+        return assignMemberRole(employeeId, role)
+          .then(() => {
+            document.querySelector('.modal-overlay')?.remove();
+            window.showCreatedCredentials([{ employeeId, name, initialPassword: initialPw }]);
+            renderMemberPanel();
+          });
+      })
+      .catch(err => window.showToast('添加失败: ' + err.message, 'warning'));
+  };
+
+  // 为成员分配角色（写入当前文档权限）
+  function assignMemberRole(employeeId, role) {
+    const docId = getMembersDocId();
+    if (!docId) { renderMemberPanel(); return Promise.resolve(); }
+    return fetch('/api/documents/' + docId + '/members', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {}),
+      body: JSON.stringify({ username: employeeId, role }),
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.error) throw new Error(data.error);
+        renderMemberPanel();
+      })
+      .catch(err => window.showToast('角色分配失败: ' + err.message, 'warning'));
+  }
+
+  function isSysManager() {
+    return (currentUser && (currentUser.systemRole === 'superadmin' || currentUser.systemRole === 'manager')) || myRole === 'admin' || myRole === 'manager';
+  }
+
+  window.showCreatedCredentials = function(creds) {
+    if (!Array.isArray(creds) || !creds.length) return;
+    const overlay = document.createElement('div'); overlay.className = 'modal-overlay';
+    overlay.innerHTML = `<div class="modal" style="width:540px;max-height:80vh;display:flex;flex-direction:column">
+      <div class="modal-header">
+        <span class="modal-title">🔑 一次性初始密码（请妥善转交）</span>
+        <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button>
+      </div>
+      <div style="padding:16px 22px;overflow:auto;flex:1">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px">以下新建账号使用独立随机初始密码，首次登录后系统会提示修改密码：</div>
+        ${creds.map(c => `<div style="display:flex;gap:12px;padding:6px 0;border-bottom:1px solid #f0f0f0;font-size:13px">
+          <span style="width:120px;font-weight:600">${escHtml(c.name)}</span>
+          <span style="width:120px;color:var(--text-secondary)">${escHtml(c.employeeId)}</span>
+          <code style="background:#f5f5f5;padding:2px 6px;border-radius:4px">${escHtml(c.initialPassword)}</code>
+        </div>`).join('')}
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="this.closest('.modal-overlay').remove()">我已记录</button>
+      </div></div>`;
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+  };
+
+  // CSV 批量导入成员
+  document.getElementById('memberImportFile').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!(currentUser && currentUser.systemRole === 'superadmin') && myRole !== 'admin') {
+      window.showToast('仅超级管理员可批量导入成员', 'warning');
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append('file', file);
+    window.showToast('正在导入成员...', 'info');
+    fetch('/api/users/import', {
+      method: 'POST',
+      headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {},
+      body: fd,
+    })
+      .then(r => r.json().then(d => ({ ok: r.ok, data: d })))
+      .then(({ ok, data }) => {
+        if (!ok) throw new Error(data.error || '导入失败');
+        window.showToast(data.message, 'success');
+        renderMemberPanel();
+        if (data.createdCredentials && data.createdCredentials.length > 0) {
+          window.showCreatedCredentials(data.createdCredentials);
+        }
+        if (data.errors && data.errors.length > 0) {
+          window.showImportErrors(data.errors);
+        }
+      })
+      .catch(err => window.showToast('导入失败: ' + err.message, 'warning'));
+  });
+
+  // 导入失败明细弹窗
+  window.showImportErrors = function(errors) {
+    const overlay = document.createElement('div'); overlay.className = 'modal-overlay';
+    overlay.innerHTML = `<div class="modal" style="width:600px;max-height:85vh;display:flex;flex-direction:column">
+      <div class="modal-header">
+        <span class="modal-title">⚠️ 导入失败明细（${errors.length} 条）</span>
+        <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button>
+      </div>
+      <div style="padding:16px 22px;overflow:auto;flex:1">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px">
+          常见原因：文件编码不是 UTF-8/GBK、某行缺少姓名或工卡号、工卡号重复。请检查对应行后重试。
+        </div>
+        ${errors.map(e => `<div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #f0f0f0;font-size:13px">
+          <span style="color:var(--text-muted);width:50px;flex-shrink:0">第${e.row}行</span>
+          <span style="color:var(--danger);width:140px;flex-shrink:0">${escHtml(e.reason)}</span>
+          <span style="color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(e.content || '')}</span>
+        </div>`).join('')}
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="this.closest('.modal-overlay').remove()">知道了</button>
+      </div></div>`;
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+  };
+
+  // 删除人员（真正删除用户及其关联数据，仅超管/管理员）
+  window.deleteMember = function(userId) {
+    if (myRole !== 'admin' && myRole !== 'manager') { window.showToast('权限不足：仅超管/管理员可删除人员', 'error'); return; }
+    const target = allMembers.find(m => m.userId === userId);
+    const name = target ? target.username : '该人员';
+    if (!confirm(`确定删除人员「${name}」？\n将同时删除其所有文档、权限和操作记录，不可恢复。`)) return;
+    fetch('/api/users/' + userId, {
+      method: 'DELETE',
+      headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {},
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.error) throw new Error(data.error);
+        window.showToast(data.message, 'success');
+        renderMemberPanel();
+      })
+      .catch(err => window.showToast('删除失败: ' + err.message, 'warning'));
+  };
+
+
+
+  // ====== 行级定时推送 & 推送通知 ======
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function isTaskManager() {
+    return !!currentUser && (currentUser.role === 'admin' || currentUser.role === 'manager');
+  }
+
+  function taskAuthHeaders() {
+    return currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {};
+  }
+
+  function fmtTime(ts) {
+    const d = new Date(ts);
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+
+  // ===== 厂别（工厂）与自动周期推送 =====
+  const FACTORIES = ['S1', 'S2', 'W2', 'W8', 'W15'];
+
+  // 是否超管：可见/编辑所有厂别的行
+  function isSuperUser() {
+    return (currentUser && currentUser.systemRole === 'superadmin') || myRole === 'admin';
+  }
+
+  function userFactory() {
+    return (currentUser && currentUser.department) ? String(currentUser.department).trim() : '';
+  }
+
+  // 自动识别末列是否为周期列（列名含周期/频率，或值形如 1d/2w/3m）
+  function detectPeriodCol() {
+    const cols = columns || [];
+    if (!cols.length) return false;
+    const last = cols[cols.length - 1];
+    if (/周期|频率|频次/.test(String(last.name || ''))) return true;
+    const vals = (rows || []).map(r => String(r[last.field] ?? '').trim()).filter(Boolean);
+    if (!vals.length) return false;
+    const hit = vals.filter(v => /^\d{1,3}\s*[dwm]$/i.test(v));
+    return hit.length / vals.length >= 0.5;
+  }
+
+  // 自动识别首列是否为厂别列（列名含厂/部门，或值形如 S1/W2 或属于已知厂别）
+  function detectFactoryCol() {
+    const col0 = (columns || [])[0];
+    if (!col0) return false;
+    if (/厂别|工厂|厂区|部门/.test(String(col0.name || ''))) return true;
+    const vals = (rows || []).map(r => String(r[col0.field] ?? '').trim()).filter(Boolean);
+    if (!vals.length) return false;
+    const hit = vals.filter(v => /^[SW]\d+$/i.test(v) || FACTORIES.includes(v));
+    return hit.length / vals.length >= 0.5;
+  }
+
+  // 厂别过滤信息：非超管 + 表格首列为厂别 + 用户有厂别 → 生效
+  function factoryFilterInfo() {
+    const f = userFactory();
+    if (isSuperUser() || !f || !detectFactoryCol()) return { active: false, factory: f, field: null };
+    return { active: true, factory: f, field: columns[0].field };
+  }
+
+  // 真实行号映射（厂别隔离：rows 是后端过滤后的本厂别行，rowReal 记录每个显示位置对应的真实行号）
+  function realIndexAt(di) { return rowReal[di] != null ? rowReal[di] : di; }
+  function displayIndexOf(ri) { const di = rowReal.indexOf(ri); return di >= 0 ? di : -1; }
+  function rowAtReal(ri) {
+    const di = displayIndexOf(ri);
+    if (di >= 0) return rows[di];
+    // 有行号映射（厂别过滤视图）时，未命中的行不可见，返回 null
+    if (rowReal.length) return null;
+    return rows[ri] || null;
+  }
+
+  // 从服务端重新加载当前文档（结构变化/冲突时使用，保证与后端及厂别过滤一致）
+  let docReloadTimer = null;
+  let pendingReload = false;
+  function scheduleReloadDoc() {
+    if (docReloadTimer) clearTimeout(docReloadTimer);
+    docReloadTimer = setTimeout(() => { reloadCurrentDoc(); }, 250);
+  }
+  function reloadCurrentDoc() {
+    if (!currentDocId) return Promise.resolve();
+    // 正在编辑时推迟重载，避免打断输入；编辑结束后再补一次
+    if (editCell) { pendingReload = true; return Promise.resolve(); }
+    return fetch('/api/documents/' + currentDocId, { headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {} })
+      .then(r => r.json())
+      .then(doc => {
+        if (!doc || !doc.data || !Array.isArray(doc.data.columns)) return;
+        columns = doc.data.columns;
+        rows = doc.data.rows || [];
+        rowReal = Array.isArray(doc.data.rowReal) ? doc.data.rowReal : rows.map((_, i) => i);
+        docRowTotal = doc.data.rowTotal || rows.length;
+        docLogs = doc.data.logs || [];
+        docLockedCols = doc.data.lockedCols || [];
+        lastDocVersion = doc.updatedAt || lastDocVersion;
+        pendingReload = false;
+        renderEditor();
+        updateEditStats();
+      })
+      .catch(() => {});
+  }
+  function firstDisplayIndexAfter(ri) {
+    for (let j = 0; j < rowReal.length; j++) { if (rowReal[j] > ri) return j; }
+    return rowReal.length;
+  }
+
+  // 行级自动推送状态（红字/周期）：由后端 /api/tasks/rows 计算
+  let rowStatusTimer = null;
+  function fetchRowStatus() {
+    if (!currentDocId) return Promise.resolve();
+    return fetch('/api/tasks/rows?documentId=' + encodeURIComponent(currentDocId), { headers: taskAuthHeaders() })
+      .then(r => r.json())
+      .then(d => {
+        rowStatusMap = {};
+        (d.rows || []).forEach(s => { rowStatusMap[s.ri] = s; });
+        // 编辑中不重渲染，避免打断正在输入的内容
+        if (!editCell) renderEditor();
+      })
+      .catch(() => {});
+  }
+  function scheduleRowStatusRefresh() {
+    if (rowStatusTimer) clearTimeout(rowStatusTimer);
+    rowStatusTimer = setTimeout(() => fetchRowStatus(), 500);
+  }
+
+  // 定时刷新行级推送状态（红字随周期时间推移自动更新）
+  let rowStatusPollTimer = null;
+  function startRowStatusPolling() {
+    stopRowStatusPolling();
+    rowStatusPollTimer = setInterval(() => { fetchRowStatus(); }, 30000);
+  }
+  function stopRowStatusPolling() {
+    if (rowStatusPollTimer) { clearInterval(rowStatusPollTimer); rowStatusPollTimer = null; }
+  }
+  window.fetchRowStatus = fetchRowStatus;
+
+  // ===== 推送通知中心（当前账户）=====
+  function refreshTaskNotifs() {
+    return fetch('/api/tasks/notifications', { headers: taskAuthHeaders() })
+      .then(r => r.json().then(d => ({ ok: r.ok, d })))
+      .then(({ ok, d }) => {
+        if (!ok) {
+          taskNotifications = [];
+          taskUnread = 0;
+          updateTaskBadge();
+          return [];
+        }
+        taskNotifications = d.notifications || [];
+        if (typeof d.unread === 'number') taskUnread = d.unread;
+        updateTaskBadge();
+        return taskNotifications;
+      })
+      .catch(() => {
+        taskNotifications = [];
+        taskUnread = 0;
+        updateTaskBadge();
+        return [];
+      });
+  }
+
+  function updateTaskBadge() {
+    const b = document.getElementById('bellBadge');
+    const txt = taskUnread > 0 ? String(taskUnread) : '';
+    if (b) { b.textContent = txt; b.style.display = txt ? 'inline-block' : 'none'; }
+  }
+
+  window.openTaskNotifications = function() {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.id = 'notifModal';
+    overlay.innerHTML = `<div class="modal" style="width:560px">
+      <div class="modal-header">
+        <span class="modal-title">🔔 推送记录</span>
+        <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button>
+      </div>
+      <div class="modal-body" style="max-height:60vh;overflow-y:auto;padding:0">
+        <div id="taskNotifList"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="this.closest('.modal-overlay').remove()">关闭</button>
+        <button class="btn btn-danger" onclick="window.clearTaskNotifications()">🗑 清空记录</button>
+        <button class="btn btn-primary" onclick="window.markAllTasksRead()">✅ 全部标为已读</button>
+      </div>
+    </div>`;
+    document.body.appendChild(overlay);
+    renderTaskNotifications();
+    refreshTaskNotifs().then(() => renderTaskNotifications());
+  };
+
+  function renderTaskNotifications() {
+    const el = document.getElementById('taskNotifList');
+    if (!el) return;
+    if (!taskNotifications.length) { el.innerHTML = '<div class="notif-empty">暂无推送记录</div>'; return; }
+    el.innerHTML = taskNotifications.map(n => `
+      <div class="notif-item ${n.read ? '' : 'unread'}">
+        <div><b>⏰ ${escHtml(n.documentTitle || '行级提醒')} 第 ${typeof n.row === 'number' ? n.row + 1 : '?'} 行</b>${n.factory ? ` <span style="font-size:11px;color:#1890ff">厂别 ${escHtml(n.factory)}</span>` : ''}${n.periodText ? ` <span style="font-size:11px;color:var(--text-muted)">周期 ${escHtml(n.periodText)}</span>` : ''}<span style="font-size:11px;color:var(--text-muted)"> ${fmtTime(n.createdAt)}</span></div>
+        <div style="white-space:pre-wrap;color:var(--text);margin-top:4px">${escHtml(n.content)}</div>
+        <div class="notif-time">${n.read ? '已读' : '未读'}</div>
+      </div>`).join('');
+  }
+
+  window.markAllTasksRead = function() {
+    fetch('/api/tasks/notifications/read', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, taskAuthHeaders()), body: JSON.stringify({}) })
+      .then(r => r.json())
+      .then(() => {
+        taskUnread = 0;
+        updateTaskBadge();
+        taskNotifications.forEach(n => n.read = true);
+        renderTaskNotifications();
+      })
+      .catch(() => {});
+  };
+
+  window.clearTaskNotifications = function() {
+    if (!confirm('确定清空我的全部推送记录？')) return;
+    fetch('/api/tasks/notifications', { method: 'DELETE', headers: taskAuthHeaders() })
+      .then(r => r.json())
+      .then(d => {
+        if (d.error) { window.showToast(d.error, 'warning'); return; }
+        taskNotifications = [];
+        taskUnread = 0;
+        updateTaskBadge();
+        renderTaskNotifications();
+        window.showToast('已清空', 'success');
+      })
+      .catch(() => window.showToast('操作失败', 'error'));
+  };
+
+  // ====== Socket.IO 协同 ======
+  function joinUserRoom() {
+    if (!socket || !socket.connected) return;
+    const token = currentJWT() || '';
+    if (!token) return;
+    let uid = '';
+    try { uid = JSON.parse(atob(token.split('.')[1])).id || ''; } catch(e) {}
+    if (uid) socket.emit('user:join', { userId: uid, token });
+  }
+  function leaveUserRoom() {
+    if (socket && socket.connected) {
+      try { socket.emit('user:leave'); } catch (e) {}
+    }
+  }
+
+  function connectRealtime() {
+    if (typeof io === 'undefined') { console.warn('Socket.IO 未加载'); return; }
+    socket = io();
+    socket.on('connect', () => {
+      joinedDocId = null;
+      joinDocRoom(currentDocId);
+      joinUserRoom();
+    });
+    socket.on('task:notification', data => {
+      if (!data || !data.content) return;
+      taskUnread++;
+      updateTaskBadge();
+      taskNotifications.unshift({ id: data.id, taskId: data.taskId, documentId: data.documentId, documentTitle: data.documentTitle, row: typeof data.row === 'number' ? data.row : -1, content: data.content, createdAt: data.createdAt, read: false });
+      if (taskNotifications.length > 100) taskNotifications.pop();
+      const tTitle = (data.documentTitle || '行级提醒') + (typeof data.row === 'number' && data.row >= 0 ? ' 第 ' + (data.row + 1) + ' 行' : '') + (data.factory ? '（' + data.factory + '）' : '');
+      window.showToast(`⏰ ${tTitle}：${String(data.content).split('\n')[0]}`, 'info');
+      const nl = document.getElementById('taskNotifList');
+      if (nl && nl.isConnected) renderTaskNotifications();
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try { new Notification('⏰ ' + tTitle, { body: String(data.content).slice(0, 120) }); } catch(e) {}
+      }
+    });
+    socket.on('presence:list', data => {
+      onlineUsers = (data.users||[]).map(u=>({ id:u.userId, name:(typeof u.userName==='string'&&u.userName)||'协作者', color:u.color }));
+      updateOnlineDots();
+    });
+    socket.on('user:joined', data => {
+      const u = data.user||{};
+      onlineUsers.push({ id:u.userId, name:(typeof u.userName==='string'&&u.userName)||'协作者', color:u.color });
+      updateOnlineDots();
+    });
+    socket.on('user:left', data => {
+      onlineUsers = onlineUsers.filter(x=>x.id!==data.userId);
+      updateOnlineDots();
+    });
+    socket.on('document:update', data => {
+      // 只处理当前打开文档的消息，避免跨文档串数据
+      if (!data || !data.documentId || data.documentId !== currentDocId) return;
+      const op = data.update; if (!op || typeof op !== 'object') return;
+      switch (op.type) {
+        case 'cellUpdate': {
+          // 仅更新单元格值，不改变行集合；不可见的行（其他厂别）自动忽略
+          const rw = rowAtReal(op.row);
+          if (rw && op.col < columns.length && columns[op.col] && columns[op.col].field === op.field) {
+            rw[op.field] = String(op.value || '');
+            // 正在编辑时不整体重渲染，避免打断本地输入；提交后自然显示最新值
+            if (!editCell) renderEditor();
+          }
+          break;
+        }
+        case 'rowAdd': case 'rowDel': case 'colAdd': case 'colDel': case 'fieldRename':
+        case 'fullSync':
+          // 结构变化：从服务端重载（保证厂别过滤与真实行号映射一致）
+          scheduleReloadDoc();
+          break;
+      }
+    });
+  }
+
+  function updateOnlineDots() {
+    const el = document.getElementById('onlineDots');
+    if (onlineUsers.length === 0) {
+      el.innerHTML = '<span style="font-size:11px;color:rgba(255,255,255,0.9)">在线: 1人</span>';
+      return;
+    }
+    const names = onlineUsers.slice(0, 3).map(u => u.name).join('、');
+    el.innerHTML = `<span style="font-size:11px;color:rgba(255,255,255,0.9)" title="${escHtml(names)}">在线: ${onlineUsers.length + 1}人${onlineUsers.length > 3 ? ' +' + (onlineUsers.length - 3) : ''}</span>`;
+  }
+
+  // 加入/离开文档房间（按真实文档 ID，避免多文档串房间）
+  function joinDocRoom(docId) {
+    if (!socket || !socket.connected || !docId) return;
+    if (joinedDocId === docId) return;
+    if (joinedDocId) { try { socket.emit('leave:document', { documentId: joinedDocId }); } catch (e) {} }
+    onlineUsers = [];
+    updateOnlineDots();
+    socket.emit('join:document', { documentId: docId, user: { id: myUser.id, name: currentUser?.displayName || myUser.name }, token: currentJWT() || '' });
+    joinedDocId = docId;
+  }
+  function leaveDocRoom() {
+    if (socket && socket.connected && joinedDocId) {
+      try { socket.emit('leave:document', { documentId: joinedDocId }); } catch (e) {}
+    }
+    joinedDocId = null;
+  }
+  function broadcastOp(op) {
+    if (!currentDocId || !socket?.connected) return;
+    socket.emit('document:update', { documentId: currentDocId, update: op, userId: myUser.id });
+  }
+
+  // ====== 初始化 ======
+  function initDocList() {
+    // 始终从后端拉取最新列表（含真实行列数/时间）；本地缓存仅作离线兜底
+    fetchDocList();
+  }
+
+  function fetchDocList() {
+    fetch('/api/documents', { headers: currentJWT() ? { 'Authorization': 'Bearer ' + currentJWT() } : {} })
+      .then(r => r.json())
+      .then(data => {
+        if (data.documents) {
+          docList = data.documents.map(d => ({
+            id: d.id, title: d.title, docType: d.docType || 'spreadsheet',
+            createdAt: d.createdAt, updatedAt: d.updatedAt,
+            owner: d.ownerId || '管理员', rowCount: d.rowCount || 0, colCount: d.colCount || 0,
+          }));
+          saveDocListToLocal(); // 缓存到本地
+        }
+        renderDocList();
+      })
+      .catch(() => {
+        if (docList.length === 0) {
+          docList = [
+            { id:'d1', title:'示例文档', docType:'spreadsheet', createdAt:'2024-02-01', updatedAt:new Date().toISOString(), owner:'管理员', rowCount:5, colCount:4 },
+          ];
+        }
+        renderDocList();
+      });
+  }
+
+  function currentJWT() {
+    if (document.__jwt) return document.__jwt;
+    const stored = localStorage.getItem('collabdocs_token');
+    if (stored) {
+      document.__jwt = stored;
+      try {
+        const payload = JSON.parse(atob(stored.split('.')[1]));
+        currentUser = currentUser || { id: payload.id, username: payload.username, displayName: payload.displayName, role: payload.role };
+      } catch(e) {}
+      return stored;
+    }
+    return '';
+  }
+
+  function init() {
+    const tok = currentJWT();
+    if (tok) {
+      fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + tok } })
+        .then(r => r.ok ? r.json() : null)
+        .then(d => {
+          if (d && d.user) {
+            currentUser = d.user;
+            myRole = d.user.role || 'viewer';
+            updateUserDisplay();
+            updateRoleUI();
+            if (d.user.mustChangePassword) window.openChangePassword(true);
+          }
+        })
+        .catch(() => {});
+    }
+    initDocList();
+    renderDocList();
+    connectRealtime();
+    updateRoleUI();
+    refreshTaskNotifs();
+    console.log('[INIT] CollabDocs RBAC v5.2 initialized');
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+// CollabDocs V5 - Prisma Schema (SQLite)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  email        String   @unique
+  employeeId   String?  @map("employee_id") // 工卡号
+  department    String?  @map("department")   // 部门
+  passwordHash       String    @map("password_hash")
+  displayName        String    @default("") @map("display_name")
+  avatarUrl          String?   @map("avatar_url")
+  systemRole         String    @default("user") @map("system_role")
+  tokenVersion       Int       @default(0) @map("token_version")
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  status             Int       @default(1)
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  ownedDocuments Document[]    @relation("DocumentOwner")
+  permissions    Permission[]
+  sessions       CollaborationSession[]
+  comments       Comment[]        @relation("CommentAuthor")
+  versions       DocumentVersion[] @relation("VersionCreator")
+  operationLogs  OperationLog[]
+  @@map("users")
+}
+
+// 自定义角色（细粒度权限）
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  label       String   @default("")
+  color       String   @default("#1890ff")
+  description String   @default("") @map("description")
+  permissions String   @default("{}") // JSON: {"import":true,"cell-edit":true,...}
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  @@map("roles")
+}
+
+model Document {
+  id           String   @id @default(uuid())
+  title        String   @default("未命名文档")
+  ownerId      String   @map("owner_id")
+  docType      String   @default("spreadsheet") @map("doc_type")
+  status       Int      @default(1)
+  settings     String?  @map("settings")
+  shareToken   String?  @map("share_token")
+  shareExpires DateTime? @map("share_expires")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  owner       User              @relation("DocumentOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  permissions Permission[]
+  sessions   CollaborationSession[]
+  versions   DocumentVersion[]
+  comments   Comment[]
+  @@index([ownerId])
+  @@map("documents")
+}
+
+model DocumentVersion {
+  id            Int      @id @default(autoincrement())
+  documentId    String   @map("document_id")
+  versionNumber Int      @map("version_number")
+  data          String
+  snapshot      Bytes?
+  changeSummary String   @default("") @map("change_summary")
+  createdBy     String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  creator  User?    @relation("VersionCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  @@unique([documentId, versionNumber])
+  @@index([documentId])
+  @@map("document_versions")
+}
+
+model Permission {
+  id         Int      @id @default(autoincrement())
+  documentId String   @map("document_id")
+  userId     String   @map("user_id")
+  role       String   @default("viewer")
+  grantedBy  String?  @map("granted_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, documentId])
+  @@index([documentId])
+  @@index([userId])
+  @@map("permissions")
+}
+
+model CollaborationSession {
+  id           Int      @id @default(autoincrement())
+  documentId   String   @map("document_id")
+  userId       String   @map("user_id")
+  socketId     String?  @map("socket_id")
+  cursorPos    String?  @map("cursor_pos")
+  selection    String?
+  color        String   @default("#3498db")
+  connectedAt  DateTime @default(now()) @map("connected_at")
+  lastActiveAt DateTime @updatedAt @map("last_active_at")
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([documentId])
+  @@map("collaboration_sessions")
+}
+
+model Comment {
+  id             Int      @id @default(autoincrement())
+  documentId     String   @map("document_id")
+  parentId       Int?
+  authorId       String   @map("author_id")
+  cellRef        String   @default("") @map("cell_ref")
+  content        String
+  status         Int      @default(1)
+  mentionedUsers String?  @map("mentioned_users")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  document Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  author   User      @relation("CommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  parent   Comment?  @relation("CommentReply", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  Comment[] @relation("CommentReply")
+  @@index([documentId])
+  @@map("comments")
+}
+
+model OperationLog {
+  id         Int      @id @default(autoincrement())
+  documentId String?  @map("document_id")
+  userId     String?  @map("user_id")
+  action     String
+  details    String?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([documentId])
+  @@index([createdAt])
+  @@map("operation_logs")
+}
